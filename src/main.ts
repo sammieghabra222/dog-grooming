@@ -28,13 +28,15 @@ function start(renderer: THREE.WebGLRenderer, dog: Dog, sun: THREE.Vector3) {
     dog.layers = LEVELS[quality.level].layers;
     camera.aspect = w / h;
     // Fit the dog by width on tall screens and by height on wide ones.
-    stageScale = Math.max(5.3, 2.35 / Math.tan(THREE.MathUtils.degToRad(15)) / camera.aspect * 0.55);
+    stageScale = Math.max(5.3, 2.35 / Math.tan(THREE.MathUtils.degToRad(15)) / camera.aspect * 0.6);
     camera.updateProjectionMatrix();
   };
   new ResizeObserver(resize).observe(view); resize();
   const aim = () => {
     const d = stageScale / zoom;
-    camera.position.set(0, 0.98 + Math.sin(lift) * d, Math.cos(lift) * d); camera.lookAt(0, 0.8, 0); camera.updateMatrixWorld();
+    // Zooming in moves up towards the face.
+    const focus = 0.8 + Math.max(0, zoom - 1) * 0.8;
+    camera.position.set(0, focus + 0.18 + Math.sin(lift) * d, Math.cos(lift) * d); camera.lookAt(0, focus, 0); camera.updateMatrixWorld();
     dog.group.rotation.y = table.rotation.y = turn;
   };
   aim();

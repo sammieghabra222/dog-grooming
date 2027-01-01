@@ -122,12 +122,17 @@ export class Dog {
   }
 
   private addFace(sun: THREE.Vector3) {
-    const { eye, eyeRadius: r, nose } = this.breed;
+    const { eye, eyeRadius: r, nose, mouth: lips, tongue } = this.breed;
     const ball = new THREE.SphereGeometry(1, 32, 24);
+    // Eyelids are fur-coloured with a dark edge.
+    const lidShape = new THREE.SphereGeometry(r * 1.06, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), lp = lidShape.attributes.position, tint = new Float32Array(lp.count * 3);
+    const furry = new THREE.Color(this.breed.lid), dark = new THREE.Color('#2b1710'), mixed = new THREE.Color();
+    for (let i = 0; i < lp.count; i++) mixed.lerpColors(dark, furry, THREE.MathUtils.smoothstep(lp.getY(i) / r, 0.08, 0.3)).toArray(tint, i * 3);
+    lidShape.setAttribute('color', new THREE.BufferAttribute(tint, 3));
     for (const side of [1, -1]) {
       const rim = new THREE.Mesh(ball, skin('#2b1710', 0.7));
-      rim.scale.set(r * 1.1, r * 1.07, r * 0.9); rim.rotation.y = side * 0.3;
-      this.attach('head', rim, side * eye[0], eye[1], eye[2] - r * 0.12);
+      rim.scale.set(r * 1.13, r * 1.1, r * 0.95); rim.rotation.y = side * 0.35; rim.rotation.z = side * 0.12;
+      this.attach('head', rim, side * eye[0], eye[1], eye[2] - r * 0.14);
       const mat = new THREE.ShaderMaterial({
         uniforms: { uLook: { value: new THREE.Vector3(0, 0, 1) }, uSun: { value: sun } },
         vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV;
@@ -146,8 +151,7 @@ export class Dog {
       const globe = new THREE.Mesh(ball, mat);
       globe.scale.setScalar(r); this.eyes.push(mat);
       this.attach('head', globe, side * eye[0], eye[1], eye[2]);
-      const lid = new THREE.Mesh(new THREE.SphereGeometry(r * 1.1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), skin('#c98a42', 0.95));
-      (lid.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+      const lid = new THREE.Mesh(lidShape, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
       const under = new THREE.Mesh(lid.geometry, lid.material);
       const hinge = new THREE.Object3D(); hinge.rotation.z = side * -0.12; hinge.add(lid, under);
       this.lids.push(lid); this.underLids.push(under);
@@ -162,22 +166,26 @@ export class Dog {
     }
     ng.computeVertexNormals();
     const noseMesh = new THREE.Mesh(ng, skin('#241a1c', 0.28));
-    noseMesh.scale.set(0.088, 0.062, 0.06); noseMesh.rotation.x = -0.25;
-    this.attach('head', noseMesh, nose[0], nose[1], nose[2]);
+    noseMesh.scale.set(...nose.size); noseMesh.rotation.x = -0.25;
+    this.attach('head', noseMesh, ...nose.at);
 
     // Mouth, tongue and the line under the nose
-    const mouth = new THREE.Mesh(ball, skin('#4a1a20', 0.8));
-    mouth.scale.set(0.115, 0.055, 0.19);
-    this.attach('head', mouth, 0, 1.365, 1.02);
-    const philtrum = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.06, 4, 8), skin('#3a2018', 0.8));
-    this.attach('head', philtrum, 0, 1.445, 1.262);
+    const grin = ball.clone(), gp = grin.attributes.position;
+    // The corners of the mouth turn up.
+    for (let i = 0; i < gp.count; i++) if (gp.getZ(i) < 0) gp.setY(i, gp.getY(i) * 0.7 + gp.getZ(i) ** 2 * 1.1);
+    const mouth = new THREE.Mesh(grin, skin('#4a1a20', 0.8));
+    mouth.scale.set(...lips.size);
+    this.attach('head', mouth, ...lips.at);
+    const philtrum = new THREE.Mesh(new THREE.CapsuleGeometry(0.005, nose.size[1], 4, 8), skin('#3a2018', 0.8));
+    this.attach('head', philtrum, 0, nose.at[1] - nose.size[1] * 1.5, nose.at[2] - nose.size[2] * 0.25);
     const tg = new THREE.SphereGeometry(1, 24, 24), tp = tg.attributes.position;
     for (let i = 0; i < tp.count; i++) {
       const x = tp.getX(i), y = tp.getY(i), z = tp.getZ(i), t = z * 0.5 + 0.5;
-      tp.setXYZ(i, x * 0.078 * (1 + t * 0.12), y * 0.018 - t * t * t * 0.1 - Math.exp(-x * x * 40) * 0.008 * (y > 0 ? 1 : 0), t * 0.27);
+      tp.setXYZ(i, x / Math.max(0.3, (1 - z * z) ** 0.28) * 0.066 * (1 + t * 0.12), y * 0.018 - t ** 5 * 0.12 - Math.exp(-x * x * 40) * 0.008 * (y > 0 ? 1 : 0), t * 0.27);
     }
     tg.computeVertexNormals();
-    this.tongue = this.attach('jaw', new THREE.Mesh(tg, skin('#f0788a', 0.42)), 0, 1.375, 0.98);
+    this.tongue = this.attach('jaw', new THREE.Mesh(tg, skin('#f0788a', 0.42)), ...tongue.at);
+    this.tongue.scale.setScalar(tongue.size);
   }
 
   /** Copies brushing results to the graphics card. */
@@ -200,7 +208,7 @@ export class Dog {
     if ((this.glanceIn -= dt) < 0) { this.glanceIn = 1.5 + Math.random() * 3; this.glance.set((Math.random() - 0.5) * 0.9, (Math.random() - 0.4) * 0.25); }
     let yaw = this.glance.x, pitch = -this.glance.y, tilt = Math.sin(t * 0.37) > 0.72 ? 0.24 : 0;
     if (this.look) {
-      const p = this.group.worldToLocal(this.look.clone()).sub(new THREE.Vector3(0, 1.6, 0.7));
+      const p = this.group.worldToLocal(this.look.clone()).sub(new THREE.Vector3(0, this.breed.eye[1], 0.7));
       yaw = Math.atan2(p.x, Math.max(0.25, p.z)); pitch = -Math.atan2(p.y, Math.hypot(p.x, p.z) + 0.5);
       tilt = THREE.MathUtils.clamp(yaw, -1, 1) * 0.16;
     }
@@ -229,13 +237,13 @@ export class Dog {
     b.earR.rotation.set(0, 0, -0.04 + flop + this.tilt * 0.35 - joy * 0.07);
     const pant = Math.sin(t * (7 + joy * 5)) * (0.2 + joy * 0.8);
     b.jaw.rotation.x = 0.1 + joy * 0.16 + pant * 0.025;
-    this.tongue.scale.z = 0.82 + joy * 0.25 + pant * 0.03;
+    this.tongue.scale.z = this.breed.tongue.size * (0.9 + joy * 0.25 + pant * 0.03);
 
     // Blink, and squint with pleasure
     if ((this.blinkIn -= dt) < 0) { this.blinkIn = 1.8 + Math.random() * 3.5; this.blink = 1; }
     this.blink = Math.max(0, this.blink - dt * 5.5);
     const blink = Math.sin(this.blink * Math.PI), smile = clamp((joy - 0.55) * 1.4, 0, 0.5);
-    for (const l of this.lids) l.rotation.x = -1.0 + Math.max(blink * 2.35, smile * 0.25);
+    for (const l of this.lids) l.rotation.x = -0.85 + Math.max(blink * 2.25, smile * 0.25);
     for (const l of this.underLids) l.rotation.x = Math.PI + 1.0 - smile * 1.3;
 
     // Springy fur

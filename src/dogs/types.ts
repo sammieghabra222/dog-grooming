@@ -18,6 +18,8 @@ export interface Blob {
   /** How softly this blob melts into the ones before it. */
   blend?: number;
   fur: number;
+  /** Fur length multiplier on skin that faces the ground, for hanging feathers. */
+  under?: number;
   color: string;
   /** Direction the fur lies in. 'face' means away from the nose. */
   flow: Vec3 | 'face';
@@ -41,9 +43,13 @@ export interface Breed {
   name: string;
   cell: number;
   bones: Record<BoneName, Vec3>;
-  nose: Vec3;
+  nose: { at: Vec3; size: Vec3 };
+  mouth: { at: Vec3; size: Vec3 };
+  tongue: { at: Vec3; size: number };
   eye: Vec3;
   eyeRadius: number;
+  /** Eyelid colour, matching the fur around the eye. */
+  lid: string;
   blobs: Blob[];
   spots: Spot[];
   /** Where knots form, on the surface nearest each point. */

@@ -32,7 +32,7 @@ uniform vec3 uSway;
 in vec4 aSkinIndex, aSkinWeight, aColor, aDyn;
 in vec3 aComb;
 in float aFur, aKnot;
-out vec3 vRest, vColor, vNormal2, vHair, vView;
+out vec3 vRest, vLock, vColor, vNormal2, vHair, vView;
 out float vH, vKnot, vAo, vLen;
 
 vec3 wobble(vec3 p) {
@@ -57,7 +57,9 @@ void main() {
   vec3 p = (m * vec4(position, 1.0)).xyz + hair * len;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  vRest = position; vColor = aColor.rgb; vAo = aColor.a; vH = h; vKnot = aKnot; vLen = len;
+  vRest = position;
+  // Stretch locks along the way the hair lies.
+  vLock = position - aComb * dot(position, aComb) * .75; vColor = aColor.rgb; vAo = aColor.a; vH = h; vKnot = aKnot; vLen = len;
   vNormal2 = normalize(mat3(modelMatrix) * (n + comb * .25 * h));
   vHair = normalize(mat3(modelMatrix) * (n * .5 + comb));
   vView = cameraPosition - (modelMatrix * vec4(p, 1.0)).xyz;
@@ -69,13 +71,13 @@ precision highp sampler3D;
 uniform sampler3D uStrands;
 uniform vec3 uSun;
 uniform float uStep;
-in vec3 vRest, vColor, vNormal2, vHair, vView;
+in vec3 vRest, vLock, vColor, vNormal2, vHair, vView;
 in float vH, vKnot, vAo, vLen;
 out vec4 color;
 
 void main() {
-  vec2 hair = texture(uStrands, vRest * 5.4).rg;
-  vec2 tuft = texture(uStrands, vRest * .82 + .31).rg;
+  vec2 hair = texture(uStrands, vRest * 7.0).rg;
+  vec2 tuft = texture(uStrands, vLock * 1.05 + .31).rg;
   float lock = 1.0 - smoothstep(.1, .85, tuft.r);
   float alpha = 1.0;
   if (vH > .001) {
@@ -89,14 +91,16 @@ void main() {
   }
   vec3 N = normalize(vNormal2), V = normalize(vView), T = normalize(vHair);
   vec3 base = pow(vColor, vec3(2.2));
-  base *= mix(.84, 1.14, hair.g) * mix(.86, 1.07, lock);
+  // Short, sleek fur shows less variation than long locks.
+  float longHair = smoothstep(.02, .09, vLen);
+  base *= mix(1.0, mix(.84, 1.14, hair.g) * mix(.87, 1.07, lock), mix(.35, 1.0, longHair));
   base = mix(base, base * vec3(.44, .36, .32), vKnot * .9);
   float depth = mix(1.0, mix(.42, 1.1, pow(vH, .75)), smoothstep(.015, .07, vLen));
   float sun = pow(clamp(dot(N, uSun) * .5 + .5, 0.0, 1.0), 1.5);
   float sky = N.y * .5 + .5;
   vec3 light = vec3(1.0, .93, .82) * sun * 1.0 + mix(vec3(.36, .27, .25), vec3(.46, .5, .56), sky);
   float th = dot(T, normalize(uSun + V));
-  float shine = pow(max(0.0, 1.0 - th * th), 24.0) * sun * .16 * (1.0 - vKnot) * vH;
+  float shine = pow(max(0.0, 1.0 - th * th), 24.0) * sun * mix(.1, .26, longHair) * (1.0 - vKnot) * vH;
   float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0) * .28 * (.3 + sky) * vH;
   vec3 c = base * light * depth * mix(.45, 1.0, vAo) + vec3(1.0, .88, .68) * shine + base * rim * 1.6;
   color = vec4(pow(c, vec3(1.0 / 2.2)), alpha);

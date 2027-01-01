@@ -128,9 +128,9 @@ export function sculpt(breed: Breed): Sculpt {
     parts.forEach((q, i) => {
       const w = Math.exp(-(d[i] - near) / 0.035), soft = Math.exp(-(d[i] - near) / 0.05);
       bones[BONES.indexOf(q.bone)] += soft;
-      const f = norm(q.flow === 'face' ? [p[0] - breed.nose[0], p[1] - breed.nose[1] - 0.1, p[2] - breed.nose[2]] : q.flow);
+      const f = norm(q.flow === 'face' ? [p[0] - breed.nose.at[0], p[1] - breed.nose.at[1], p[2] - breed.nose.at[2]] : q.flow);
       for (let k = 0; k < 3; k++) { rgb[k] += q.rgb[k] * w; flow[k] += f[k] * w; }
-      fur += q.fur * w; total += w;
+      fur += q.fur * (1 + ((q.under ?? 1) - 1) * smooth(0.25 - nrm[1])) * w; total += w;
     });
     fur /= total;
     for (let k = 0; k < 3; k++) rgb[k] /= total;

@@ -67,8 +67,8 @@ export function buildRoom(scene: THREE.Scene) {
       g.addColorStop(0, `rgba(96,18,20,${a})`); g.addColorStop(0.5, `rgba(96,18,20,${a * 0.55})`); g.addColorStop(1, 'rgba(96,18,20,0)');
       c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore();
     };
-    blob(0, 0, 0.75, 1.15, 0.55);
-    for (const x of [-0.22, 0.22]) { blob(x, 0.46, 0.2, 0.25, 0.75); blob(x, -0.53, 0.2, 0.25, 0.75); }
+    blob(0, -0.1, 0.62, 1.2, 0.5);
+    for (const x of [-0.19, 0.19]) { blob(x, 0.5, 0.17, 0.22, 0.8); blob(x, -0.7, 0.17, 0.22, 0.8); }
   });
   const shadow = part(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false }), 0.004);
   shadow.rotation.x = -Math.PI / 2;
