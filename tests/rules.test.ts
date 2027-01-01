@@ -85,7 +85,7 @@ test('a perfect groom scores 100 and doing nothing scores little', () => {
 test('every dog has care steps, and every day has five different dogs', () => {
   for (const d of dogs) assert.ok(CARE[d.id].steps.length);
   for (let day = 1; day < 30; day++) {
-    const v = dayOf(day); assert.equal(v.some(x => x.temper === 'grumpy'), day > 1, 'a grumpy dog comes every day after the first'); assert.equal(new Set(v.map(x => x.dog)).size, DOGS_A_DAY);
+    const v = dayOf(day); assert.ok(v.some(x => x.temper === 'grumpy'), 'a grumpy dog comes every day'); if (day === 1) assert.equal(v[0].temper, 'easygoing', 'the very first dog is easy'); assert.equal(new Set(v.map(x => x.dog)).size, DOGS_A_DAY);
     for (const x of v) {
       assert.ok(x.steps.length && x.time > 0 && dogs.some(d => d.id === x.dog) && x.temper in TEMPERS);
       assert.equal(x.steps.includes('wash'), x.steps.includes('dry'));
