@@ -2,12 +2,17 @@ import * as THREE from 'three';
 import { BONES } from './dogs/types.ts';
 import type { BoneName, Breed } from './dogs/types.ts';
 import { Coat } from './coat.ts';
+import type { Arrival } from './coat.ts';
 import { furMaterial } from './furMaterial.ts';
 
 const MAX_FUR = 0.4;
 const ease = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
 function skin(color: string, roughness = 0.5) { return new THREE.MeshStandardMaterial({ color, roughness }); }
+
+/** Short things a dog does, and how many seconds each lasts. */
+const LASTS = { bark: 0.62, snap: 0.55, shake: 1.2, munch: 1.6, lick: 0.9 };
+export type Act = keyof typeof LASTS;
 
 export class Dog {
   readonly group = new THREE.Group();
@@ -27,6 +32,7 @@ export class Dog {
   private readonly bones = Object.fromEntries(BONES.map(b => [b, new THREE.Object3D()])) as Record<BoneName, THREE.Object3D>;
   private readonly matrices = BONES.map(() => new THREE.Matrix4());
   private readonly inverse: THREE.Matrix4[];
+  private readonly headHome: THREE.Vector3;
   private readonly geometry = new THREE.InstancedBufferGeometry();
   private readonly material: THREE.ShaderMaterial;
   private readonly rest: Float32Array;
@@ -35,7 +41,8 @@ export class Dog {
   private readonly skinIndex: Uint8Array;
   private readonly skinWeight: Uint8Array;
   private readonly index: Uint16Array;
-  private readonly knotBytes: Uint8Array;
+  private readonly stateBytes: Uint8Array;
+  private readonly extraBytes: Int8Array;
   private readonly dynBytes: Int8Array;
   private readonly lids: THREE.Object3D[] = [];
   private readonly underLids: THREE.Object3D[] = [];
@@ -44,6 +51,7 @@ export class Dog {
   private time = 0; private wagPhase = 0; private blinkIn = 1.5; private blink = 0;
   private glance = new THREE.Vector2(); private glanceIn = 2;
   private yaw = 0; private pitch = 0; private tilt = 0; private leaning = 0; private wagging = 0.3;
+  private mad = 0;
   private sway = new THREE.Vector3(); private swayV = new THREE.Vector3();
 
   static async load(breed: Breed, sun: THREE.Vector3) {
@@ -77,8 +85,14 @@ export class Dog {
       const d = Math.hypot(x - k.at[0], y - k.at[1], z - k.at[2]) / k.radius, ragged = Math.sin(x * 31 + z * 19) * Math.sin(y * 29 + z * 23) * 0.16;
       return THREE.MathUtils.smoothstep(1.12 - d + ragged, 0, 0.55);
     });
-    this.coat = new Coat(region, start);
-    this.knotBytes = new Uint8Array(n); this.dynBytes = new Int8Array(n * 4);
+    // Hands cannot reach the belly, deep creases or soles, so those never count against the player.
+    const reach = Float32Array.from(region, (_, v) => this.normal[v * 4 + 1] < -50 || color[v * 4 + 3] < 130 || this.rest[v * 3 + 1] < 0.1 ? 0 : 1);
+    const muddy = Float32Array.from(region, (_, v) => {
+      const [x, y, z] = this.rest.subarray(v * 3, v * 3 + 3), splash = Math.sin(x * 9 + 1) * Math.sin(z * 7 + 2) + Math.sin(y * 11 + z * 5) * 0.5;
+      return THREE.MathUtils.clamp(0.95 - y * 0.95 + splash * 0.5, 0, 1);
+    });
+    this.coat = new Coat(region, start, reach, muddy);
+    this.stateBytes = new Uint8Array(n * 4); this.extraBytes = new Int8Array(n * 4); this.dynBytes = new Int8Array(n * 4);
 
     // Skeleton
     const parent: Partial<Record<BoneName, BoneName>> = { hips: 'root', chest: 'hips', head: 'chest', jaw: 'head', earL: 'head', earR: 'head', tail1: 'hips', tail2: 'tail1', tail3: 'tail2' };
@@ -87,6 +101,7 @@ export class Dog {
       o.position.fromArray(breed.bones[b]);
       if (p) { o.position.sub(new THREE.Vector3(...breed.bones[p])); this.bones[p].add(o); } else this.group.add(o);
     }
+    this.headHome = this.bones.head.position.clone();
     this.inverse = BONES.map(b => new THREE.Matrix4().makeTranslation(-breed.bones[b][0], -breed.bones[b][1], -breed.bones[b][2]));
 
     // Fur
@@ -98,7 +113,8 @@ export class Dog {
     g.setAttribute('aColor', new THREE.BufferAttribute(color, 4, true));
     g.setAttribute('aSkinIndex', new THREE.BufferAttribute(this.skinIndex, 4));
     g.setAttribute('aSkinWeight', new THREE.BufferAttribute(this.skinWeight, 4, true));
-    g.setAttribute('aKnot', new THREE.BufferAttribute(this.knotBytes, 1, true).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('aState', new THREE.BufferAttribute(this.stateBytes, 4, true).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('aExtra', new THREE.BufferAttribute(this.extraBytes, 4, true).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aDyn', new THREE.BufferAttribute(this.dynBytes, 4, true).setUsage(THREE.DynamicDrawUsage));
     g.setIndex(new THREE.BufferAttribute(this.index, 1));
     this.material = furMaterial(this.matrices, sun, breed.coat);
@@ -202,19 +218,33 @@ export class Dog {
 
   /** Copies brushing results to the graphics card. */
   paint() {
-    const { knot, dyn } = this.coat;
-    for (let v = 0; v < knot.length; v++) this.knotBytes[v] = knot[v] * 255;
+    const { knot, dyn, dirt, suds, wet, grow, cream } = this.coat, { stateBytes: s, extraBytes: x } = this;
+    for (let v = 0, o = 0; v < knot.length; v++, o += 4) { s[o] = knot[v] * 255; s[o + 1] = dirt[v] * 255; s[o + 2] = suds[v] * 255; s[o + 3] = wet[v] * 255; x[o] = grow[v] * 127; x[o + 1] = cream[v] * 127; }
     for (let v = 0; v < dyn.length; v++) this.dynBytes[v] = dyn[v] * 127;
-    this.geometry.attributes.aKnot.needsUpdate = true;
+    this.geometry.attributes.aState.needsUpdate = true;
+    this.geometry.attributes.aExtra.needsUpdate = true;
     this.geometry.attributes.aDyn.needsUpdate = true;
   }
 
   /** Fur swings when the dog is turned. */
   nudge(x: number) { this.swayV.x += x; }
 
+  /** Gets the coat ready for a visit. */
+  arrive(needs: Arrival) { this.coat.reset(needs); this.paint(); this.temper = 0; this.joy = 0.25; this.lean = 0; for (const k in this.acts) this.acts[k as Act] = 0; }
+
+  /** 0 relaxed to 1 furious. */
+  temper = 0;
+  /** Seconds left of each short action. */
+  private readonly acts: Record<Act, number> = { bark: 0, snap: 0, shake: 0, munch: 0, lick: 0 };
+  act(what: Act) { this.acts[what] = LASTS[what]; }
+
   update(dt: number) {
     this.time += dt;
-    const t = this.time, b = this.bones, joy = this.joy;
+    const t = this.time, b = this.bones, temper = this.mad = ease(this.mad, this.temper, 3, dt), joy = this.joy * (1 - temper);
+    /** 0 to 1 and back over an action. */
+    const wave = (k: Act, beats = 1) => this.acts[k] > 0 ? Math.abs(Math.sin((1 - this.acts[k] / LASTS[k]) * Math.PI * beats)) : 0;
+    for (const k in this.acts) this.acts[k as Act] = Math.max(0, this.acts[k as Act] - dt);
+    const bark = wave('bark', 2), snap = wave('snap'), munch = wave('munch', 5), lick = wave('lick', 2), shake = wave('shake') * Math.sin(t * 42);
 
     // Look at the hand, or around the room
     if ((this.glanceIn -= dt) < 0) { this.glanceIn = 1.5 + Math.random() * 3; this.glance.set((Math.random() - 0.5) * 0.9, (Math.random() - 0.4) * 0.25); }
@@ -234,7 +264,7 @@ export class Dog {
     for (const e of this.eyes) (e.uniforms.uLook.value as THREE.Vector3).set(clamp(yaw - this.yaw * 0.75, -0.5, 0.5) * 0.7, clamp(-pitch, -0.3, 0.3) * 0.6, 1).normalize();
 
     // Breathing, leaning and happy wiggles
-    this.wagging = ease(this.wagging, 0.25 + joy * 0.75, 3, dt);
+    this.wagging = ease(this.wagging, (0.25 + joy * 0.75) * (1 - temper), 3, dt);
     this.wagPhase += dt * (5 + this.wagging * 11);
     const wag = Math.sin(this.wagPhase) * this.wagging;
     b.hips.rotation.set(0, wag * 0.06, this.leaning * 0.05 + wag * 0.015);
@@ -250,6 +280,18 @@ export class Dog {
     const pant = Math.sin(t * (7 + joy * 5)) * (0.2 + joy * 0.8);
     b.jaw.rotation.x = 0.1 + joy * 0.16 + pant * 0.025;
     this.tongue.scale.z = this.breed.tongue.size * (0.9 + joy * 0.25 + pant * 0.03);
+
+    // Cross dogs lower their heads, pin their ears, tuck their tails and wriggle
+    b.head.rotation.x += temper * 0.16 - bark * 0.3 - snap * 0.1;
+    b.head.rotation.z += shake * 0.35;
+    b.head.position.copy(this.headHome); b.head.position.z += snap * 0.16 + bark * 0.03; b.head.position.y -= temper * 0.05;
+    b.hips.rotation.y += Math.sin(t * 5.3) * temper * 0.13; b.hips.rotation.z += shake * 0.16;
+    b.hips.position.x += Math.sin(t * 3.7) * temper * 0.05;
+    b.earL.rotation.x = -temper * 0.45; b.earR.rotation.x = -temper * 0.45;
+    b.earL.rotation.z += shake * 0.6; b.earR.rotation.z += shake * 0.6;
+    b.tail1.rotation.x -= temper * 0.75;
+    b.jaw.rotation.x = Math.max(b.jaw.rotation.x * (1 - temper * 0.7), bark * 0.5, snap * 0.55, munch * 0.3);
+    this.tongue.visible = temper < 0.6 || lick > 0; this.tongue.rotation.x = -lick * 0.9;
 
     // Blink, and squint with pleasure
     if ((this.blinkIn -= dt) < 0) { this.blinkIn = 1.8 + Math.random() * 3.5; this.blink = 1; }
@@ -301,6 +343,12 @@ export class Dog {
       if (dist < best) { best = dist; found = { point: p.clone(), normal: new THREE.Vector3().fromArray(this.normal, index[i] * 4).normalize() }; }
     }
     return found;
+  }
+
+  /** World positions of the four paws. */
+  paws() {
+    const [x, front, back] = this.breed.feet;
+    return [[x, front], [-x, front], [x, back], [-x, back]].map(([px, z]) => this.group.localToWorld(new THREE.Vector3(px, 0.07, z + 0.1)));
   }
 
   /** World position above a numbered knot, to guide the player. */

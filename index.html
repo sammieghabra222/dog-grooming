@@ -3,20 +3,30 @@
 <head>
 <meta charset="utf-8">
 <title>Dog grooming shop</title>
-<meta name="claude:search" content="A 3D browser game about grooming dogs. Ten breeds, from a Yorkshire Terrier to a Siberian Husky, take turns on a grooming table, where the player turns each one around and brushes until every knot in its fur is gone. Works by touch or mouse. Also: pet salon game, dog brushing, furry 3D dog.">
+<meta name="claude:search" content="A 3D browser game about running a dog grooming shop. Dogs of ten breeds, from a Yorkshire Terrier to a Siberian Husky, arrive with care cards. The player brushes, shampoos, rinses, dries, trims and clips nails against the clock while keeping each dog calm, because upset dogs bark and grumpy ones may nip. Works by touch or mouse. Also: pet salon game, dog brushing, furry 3D dog.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 </head>
 <body>
-<canvas id="view" aria-label="A Golden Retriever on a grooming table. Drag on the dog to brush it, or beside it to turn it."></canvas>
-<div class="card"><h1 id="pet">Biscuit</h1><p id="breed"></p><p id="status" role="status"></p><div id="pips" aria-hidden="true"></div></div>
-<button id="left" class="turn" aria-label="Turn the dog left"><svg viewBox="0 0 32 32"><path d="M8 11v8h8M8.500 18.500A10 10 0 1 1 10 24.500"/></svg></button>
-<p id="hint">Drag on Biscuit to brush. Drag beside Biscuit to turn.</p>
-<button id="again" hidden>Mess it up again</button>
-<button id="right" class="turn" aria-label="Turn the dog right"><svg viewBox="0 0 32 32"><path d="M24 11v8h-8M23.500 18.500A10 10 0 1 0 22 24.500"/></svg></button>
-<button id="pick">Choose a dog</button>
+<canvas id="view" aria-label="A dog on a grooming table. Drag on the dog to use the tool, or beside it to turn it."></canvas>
+<div class="card"><h1 id="pet"></h1><p id="breed"></p>
+<div id="mood"><span id="mood-word"></span><i></i></div></div>
+<ol id="steps" aria-label="Care card"></ol>
+<div id="corner"><span id="clock" role="timer"></span><button id="bell">Done</button><button id="pick">Choose a dog</button><button id="leave">Leave</button><button id="sound" aria-pressed="false">Sound on</button></div>
+<p id="say" role="status"></p>
+<div id="bite" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="10" width="28" height="12" rx="6" fill="#f4c08f"/><rect x="11" y="10" width="10" height="12" fill="#fbe3c8"/></svg><span id="bite-text"></span></div>
+<div id="bottom">
+<p id="hint"></p>
+<div id="water" class="gauge" hidden><button id="cooler">Cooler</button><div class="bar"><i class="good"></i><b></b></div><button id="warmer">Warmer</button></div>
+<div id="nail" class="gauge" hidden><div class="bar"><i class="good"></i><i class="bad"></i><b></b></div><button id="snip">Clip</button></div>
+<div id="side"><button id="left" class="turn" aria-label="Turn the dog left"><svg viewBox="0 0 32 32"><path d="M8 11v8h8M8.500 18.500A10 10 0 1 1 10 24.500"/></svg></button>
+<button id="treat" aria-label="Give a treat"></button><button id="again">Mess it up again</button>
+<button id="right" class="turn" aria-label="Turn the dog right"><svg viewBox="0 0 32 32"><path d="M24 11v8h-8M23.500 18.500A10 10 0 1 0 22 24.500"/></svg></button></div>
+<div id="tray" role="toolbar" aria-label="Tools"></div>
 <p id="speed"></p>
-<dialog id="dogs" aria-labelledby="dogs-title"><h2 id="dogs-title">Who is next?</h2><div id="list"></div><button id="close">Keep this dog</button></dialog>
-<div id="loading">Biscuit is on the way in</div>
+</div>
+<dialog id="dogs" aria-labelledby="dogs-title"><h2 id="dogs-title">Who is next?</h2><div id="list"></div><button id="close" class="go">Keep this dog</button></dialog>
+<dialog id="sheet"></dialog>
+<div id="loading">The shop is opening</div>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
