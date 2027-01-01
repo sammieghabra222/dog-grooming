@@ -1,6 +1,6 @@
 # Dog grooming shop
 
-A 3D browser game about grooming dogs. Five dogs of ten breeds visit each day. Follow each care card, keep the dog calm, and finish before the clock runs out. Upset dogs bark, and grumpy ones may nip, which slows your hands for a while. Best scores are kept in the browser.
+A 3D browser game about grooming dogs. Five dogs visit each day, from a shop list of eighteen. Follow each care card, keep the dog calm, and finish before the clock runs out. Upset dogs bark, and grumpy ones growl and then bite if you don't let go, which slows your hands for a while. Best scores are kept in the browser.
 
 ```
 npm install

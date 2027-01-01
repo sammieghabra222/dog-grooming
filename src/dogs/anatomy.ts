@@ -1,5 +1,5 @@
 import type { Blob, BoneName, Breed, Coat, Spot, Vec3 } from './types.ts';
-import { expand, fieldOf, frontOf } from './field.ts';
+import { expand, fieldOf, flip, frontOf } from './field.ts';
 
 /** The measurements that set one breed apart. Everything else is shared dog anatomy. */
 export interface Plan {
@@ -52,6 +52,11 @@ export interface Landmarks {
 
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
+/** Both sides of the leg joints, from the left side's. */
+export function legs(arm: Vec3, paw: Vec3, thigh: Vec3, hock: Vec3) {
+  return { armL: arm, armR: flip(arm), pawL: paw, pawR: flip(paw), thighL: thigh, thighR: flip(thigh), hockL: hock, hockR: flip(hock) };
+}
+
 export function dog(p: Plan): Breed {
   const { legs: L, depth: D, width: W, front: F, back: B, fur, color } = p, top = L + D, tuck = p.tuck ?? 0.05, k = p.bone ?? 1, w = p.paw ?? 1, X = p.stance ?? W * 0.72;
   const bodyFlow = p.flow?.body ?? [0, -0.45, -0.9], neckFlow = p.flow?.neck ?? [0, -0.95, -0.35], headFlow = p.flow?.head ?? 'face';
@@ -72,17 +77,17 @@ export function dog(p: Plan): Breed {
 
   // Front legs
   put('chest', [X, L + D * 0.38, fz], [W * 0.46, D * 0.42, 0.18], 0.1, fur.body, color.body, [0, -1, -0.35], both);
-  put('root', [X, L + 0.05, fz - 0.01], [0.1 * k, 0.07 * k], 0.08, fur.leg, color.leg, [0, -1, -0.4], { b: [X, Math.min(0.21, L * 0.6), fz + 0.03], ...both });
-  put('root', [X, Math.min(0.21, L * 0.6), fz + 0.03], [0.07 * k, 0.07 * k], 0.04, fur.leg, color.leg, [0, -1, 0], { b: [X, 0.09, fz + 0.06], ...both });
+  put('armL', [X, L + 0.05, fz - 0.01], [0.1 * k, 0.07 * k], 0.08, fur.leg, color.leg, [0, -1, -0.4], { b: [X, Math.min(0.21, L * 0.6), fz + 0.03], ...both });
+  put('pawL', [X, Math.min(0.21, L * 0.6), fz + 0.03], [0.07 * k, 0.07 * k], 0.04, fur.leg, color.leg, [0, -1, 0], { b: [X, 0.09, fz + 0.06], ...both });
   // Back legs
   const hock: Vec3 = [X, Math.min(0.35, L * 0.56), B + 0.06];
   put('hips', [X * 0.96, L + D * 0.28, bz + 0.1], [W * 0.5, D * 0.34 + 0.08, 0.2], 0.1, fur.rump ?? fur.body, color.body, [0, -1, -0.45], both);
-  put('root', [X, L + 0.02, bz + 0.12], [0.12 * k, 0.058 * k], 0.08, fur.leg, color.leg, [0, -1, -0.45], { b: hock, ...both });
-  put('root', hock, [0.057 * k, 0.057 * k], 0.04, fur.leg, color.leg, [0, -1, -0.3], { b: [X, 0.09, B + 0.1], ...both });
-  for (const z of [fz + 0.1, B + 0.15]) {
-    put('root', [X, 0.068 * w, z], [0.086 * k * w, 0.065 * w, 0.11 * w], 0.05, fur.foot, color.foot, [0, -0.4, 0.7], both);
+  put('thighL', [X, L + 0.02, bz + 0.12], [0.12 * k, 0.058 * k], 0.08, fur.leg, color.leg, [0, -1, -0.45], { b: hock, ...both });
+  put('hockL', hock, [0.057 * k, 0.057 * k], 0.04, fur.leg, color.leg, [0, -1, -0.3], { b: [X, 0.09, B + 0.1], ...both });
+  for (const [paw, z] of [['pawL', fz + 0.1], ['hockL', B + 0.15]] as const) {
+    put(paw, [X, 0.068 * w, z], [0.086 * k * w, 0.065 * w, 0.11 * w], 0.05, fur.foot, color.foot, [0, -0.4, 0.7], both);
     for (const [x, d, r] of [[-0.031, 0.1, 0.034], [0.031, 0.1, 0.034], [-0.077, 0.05, 0.03], [0.077, 0.05, 0.03]])
-      put('root', [X + x * k * w, 0.052 * w, z + d * w], [r * k * w, 0.048 * w, 0.05 * w], 0.016, fur.foot, color.foot, [0, -0.4, 0.7], both);
+      put(paw, [X + x * k * w, 0.052 * w, z + d * w], [r * k * w, 0.048 * w, 0.05 * w], 0.016, fur.foot, color.foot, [0, -0.4, 0.7], both);
   }
 
   // Head, in head-sized steps from the centre of the skull
@@ -148,6 +153,7 @@ export function dog(p: Plan): Breed {
     bones: {
       root: [0, 0, 0], hips: [0, top - D * 0.5, B + 0.35], chest: [0, top - D * 0.5, F - 0.55], head: [0, mid[1] - 0.05, mid[2]], jaw: on(0, lip + 0.02, mz - 0.1),
       earL: base, earR: [-base[0], base[1], base[2]], tail1: t0, tail2: t1, tail3: t2,
+      ...legs([X, L + 0.06, fz - 0.01], [X, Math.min(0.21, L * 0.6), fz + 0.03], [X, L + D * 0.2, bz + 0.1], hock),
     },
     eye, eyeRadius: r, iris: color.iris, lid: color.lid,
     nose: { at: nose, size: [0.066 * ns, 0.05 * ns, 0.05 * ns] },

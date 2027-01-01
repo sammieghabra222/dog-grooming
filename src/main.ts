@@ -4,10 +4,11 @@ import './style.css';
 import * as THREE from 'three';
 import { dogs } from './dogs/index.ts';
 import { Dog } from './dog.ts';
+import type { Act } from './dog.ts';
 import { Bits, buildRoom } from './stage.ts';
 import { buildTools } from './tools.ts';
 import { LEVELS, Quality } from './quality.ts';
-import { ALL_STEPS, DONE, Groom, STEPS, score } from './game/rules.ts';
+import { ALL_STEPS, DONE, Groom, STEPS, WARNING, score } from './game/rules.ts';
 import type { Event, Step, Visit } from './game/rules.ts';
 import { dayOf } from './game/visits.ts';
 import { load, store } from './game/save.ts';
@@ -17,6 +18,9 @@ import { $ } from './ui.ts';
 
 const view = $<HTMLCanvasElement>('view'), phone = matchMedia('(pointer: coarse)').matches;
 const clamp = THREE.MathUtils.clamp;
+
+/** Breeds known for singing. */
+const HOWLERS = new Set(['husky', 'beagle']);
 
 function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
   let dog = first;
@@ -35,7 +39,9 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
   let mode: 'home' | 'free' | 'groom' = 'home', groom: Groom | null = null, paused = true, tool: Step = 'brush';
   let day = save.day, queue: Visit[] = [], turnNo = 0, tally: { name: string; total: number; paws: number }[] = [], before = '';
   let nails = [false, false, false, false], paw = -1, sweep = 0, heat = 0.25, drift = 0.03, hotFor = 0, fastFor = 0, strokes = 0;
-  const spot = new THREE.Vector3(); let lingering = 0, measureIn = 0, share = 0;
+  const spot = new THREE.Vector3(); let lingering = 0, measureIn = 0, share = 0, jolt = 0;
+  /** Seconds until the dog does something of its own accord, and until a brush finds a sweet spot. */
+  let idleIn = 4, sweetIn = 9, sweetFor = 0;
 
   // Camera and turning
   let turn = 0.55, turnSpeed = 0, turnGoal: number | null = null, lift = 0.16, zoom = 1, stageScale = 1;
@@ -51,8 +57,9 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
   new ResizeObserver(resize).observe(view);
   const aim = () => {
     // Zooming in moves up towards the face. Small dogs bring the camera closer, but still look small on the table.
-    const size = dog.breed.scale, face = dog.breed.eye[1], focus = Math.min(face, face * 0.4 + (zoom - 1) * 0.8) * size, d = stageScale / zoom * size;
-    camera.position.set(0, focus + 0.18 * size + Math.sin(lift) * d, Math.cos(lift) * d); camera.lookAt(0, focus, 0); camera.updateMatrixWorld();
+    const size = dog.breed.scale, face = dog.breed.eye[1], focus = Math.min(face, face * 0.4 + (zoom - 1) * 0.8) * size, d = stageScale / zoom * size * Math.max(1, (dog.breed.feet[1] - dog.breed.feet[2]) / 1.3);
+    camera.position.set(0, focus + 0.18 * size + Math.sin(lift) * d, Math.cos(lift) * d); camera.lookAt(0, focus, 0);
+    if (jolt > 0) { camera.position.x += Math.sin(jolt * 70) * jolt * 0.14; camera.rotation.z += Math.sin(jolt * 55) * jolt * 0.06; } camera.updateMatrixWorld();
     dog.group.rotation.y = table.rotation.y = turn;
   };
 
@@ -72,7 +79,7 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
       const a = i * Math.PI / 3, near = cursor.clone().add(new THREE.Vector2(Math.cos(a) * 36 / view.clientWidth, Math.sin(a) * 36 / view.clientHeight));
       ray.setFromCamera(near, camera); over = dog.hit(ray.ray);
     }
-    hold = over ? 'work' : 'turn'; lingering = 0; if (over) spot.copy(over.point);
+    hold = over ? 'work' : 'turn'; lingering = 0; if (over) { spot.copy(over.point); dog.settle(); }
     if (hold === 'turn') turnSpeed = 0;
   });
   view.addEventListener('pointermove', e => {
@@ -123,7 +130,7 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
   const setMode = (m: typeof mode) => { mode = m; document.body.dataset.mode = m; };
   const use = (s: Step) => {
     tool = s; for (const k of ALL_STEPS) tools[k].visible = k === s;
-    paw = -1; $('nail').hidden = true; showWater(); lingering = hotFor = fastFor = 0;
+    paw = dog.give = -1; $('nail').hidden = true; showWater(); lingering = hotFor = fastFor = 0;
     ui.showTool(s, groom?.current ?? null); guide();
   };
   /** The temperature only matters while there is soap to rinse out. */
@@ -136,7 +143,7 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
   };
 
   const goHome = () => {
-    groom = null; paused = true; setMode('home'); sound.working(null); dog.arrive({ knots: false, dirt: false, grown: false });
+    groom = null; paused = true; setMode('home'); sound.working(null); dog.arrive({ knots: false, dirt: false, grown: false }); dog.sitting = true;
     ui.home(save.day, save.days[save.day], () => { sound.wake(); openDay(save.day); }, () => { sound.wake(); playFree(); });
   };
   const openDay = (d: number) => { day = d; queue = dayOf(d); turnNo = 0; tally = []; nextDog(); };
@@ -146,8 +153,9 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
     void arrive(visit.dog, () => {
       dog.arrive({ knots: visit.steps.includes('brush'), dirt: visit.steps.includes('wash'), grown: visit.steps.includes('trim') });
       if (queue[turnNo + 1]) void fetchDog(queue[turnNo + 1].dog).catch(() => {});
+      dog.sitting = true; idleIn = 2.5;
       ui.careCard(visit, dog.breed, `Day ${day}, dog ${turnNo + 1} of ${queue.length}`, save.best[visit.dog], () => {
-        sound.wake(); sound.bell(); ui.shut(); before = photo();
+        sound.wake(); sound.bell(); ui.shut(); stand(); before = photo();
         groom = new Groom(visit, hear); paused = false; share = 0; setMode('groom'); ui.showTreats(groom.treats); use(groom.current!); refresh();
       }, goHome);
     });
@@ -160,14 +168,32 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
     if (!groom) return;
     const g = groom, s = score(g, polish(g.visit.steps), Math.min(1, share)), id = dog.breed.id; groom = null; g.over = true; paused = true; hold = 'idle'; pointers.clear(); sound.working(null); sound.chime(s.paws >= 4 ? undefined : [523, 587]); $('water').hidden = $('nail').hidden = true;
     dog.joy = s.paws >= 3 ? 1 : 0.3; dog.temper = 0; turn = 0.55; turnGoal = null; zoom = 1; lift = 0.16;
-    for (let i = 0; i < 12; i++) dog.update(0.05);
     const record = s.total > (save.best[id] ?? -1); if (record) save.best[id] = s.total;
     tally.push({ name: dog.breed.pet, total: s.total, paws: s.paws });
     const isLast = ++turnNo >= queue.length, sum = tally.reduce((t, x) => t + x.total, 0), dayRecord = isLast && sum > (save.days[day] ?? -1);
     if (isLast) { if (dayRecord) save.days[day] = sum; save.day = Math.max(save.day, day + 1); }
     store(save);
-    const after = photo(); setMode('home');
+    stand(); const after = photo(); setMode('home');
+    // Every dog has its own way of saying thank you.
+    if (s.paws >= 4) setTimeout(() => { if (paused) perform(HOWLERS.has(dog.breed.id) ? 'howl' : 'bow'); }, 500);
+    idleIn = 5; dog.sitting = s.paws < 4;
     ui.result(dog.breed, s, [before, after], record, [...g.mistakes], isLast ? 'See how the day went' : 'Next dog', isLast ? () => ui.dayEnd(day, tally, dayRecord, () => openDay(day + 1), goHome) : nextDog);
+  };
+  /** Gets the dog back on its feet at once, for a photo. */
+  const stand = () => { dog.settle(); dog.sitting = false; dog.give = -1; dog.thump = 0; for (let i = 0; i < 24; i++) dog.update(0.05); };
+  /** One natural movement, with its sound. */
+  const perform = (what: Act) => {
+    const size = dog.breed.scale; dog.act(what);
+    if (what === 'howl') sound.howl(size); else if (what === 'yawn') sound.yawn(size); else if (what === 'sneeze') sound.sneeze(size);
+    else if (what === 'sniff') sound.sniff(); else if (what === 'tap') sound.tap(7, 0.185, 0.1); else if (what === 'scratch') sound.tap(15, 0.137, 0.35);
+  };
+  /** What a dog gets up to when nobody is touching it. */
+  const potter = () => {
+    const mood = groom?.state ?? 'happy', list: Act[] = mood === 'happy' ? ['yawn', 'scratch', 'stretch', 'sneeze', 'sniff', 'paw', 'tap', 'bow', 'lick'] : ['yawn', 'scratch', 'sniff', 'lick', 'shake'];
+    if (mood === 'happy' && HOWLERS.has(dog.breed.id)) list.push('howl');
+    // A sitting dog does sitting things.
+    const fit = dog.sitting ? list.filter(a => !['bow', 'stretch', 'tap'].includes(a)) : list;
+    perform(fit[Math.floor(Math.random() * fit.length)]);
   };
   /** A small square picture of the dog as it is now. */
   const photo = () => {
@@ -209,13 +235,19 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
   function hear(e: Event) {
     const size = dog.breed.scale;
     if (e.kind === 'bark') { sound.bark(size); dog.act('bark'); ui.say(e.text); }
-    else if (e.kind === 'growl') { sound.growl(size); ui.say(e.text, true, 3600); }
-    else if (e.kind === 'bite') { sound.snap(size); dog.act('snap'); ui.say(e.text, true, 3200); navigator.vibrate?.(90); }
+    else if (e.kind === 'growl') { sound.growl(size); dog.settle(); dog.thump = 0; ui.hush(); navigator.vibrate?.([40, 50, 40]); }
+    else if (e.kind === 'calm') { ui.say(`Good call. ${dog.breed.pet} has settled.`, false, 1600); idleIn = 3; }
+    else if (e.kind === 'bite') {
+      sound.snap(size); dog.act('snap'); ui.say(e.text, true, 3200); navigator.vibrate?.(160); jolt = 0.6; ui.flash();
+      // The tool is knocked out of your hand.
+      hold = 'idle'; last = null; paw = dog.give = -1; $('nail').hidden = true;
+    }
     else if (e.kind === 'mood') { if (e.mood === 'uneasy') dog.act('lick'); }
     else if (e.kind === 'time') { ui.say('Time is up!'); finish(); }
     else if (e.kind === 'step') {
       sound.chime(); celebrate(above());
       if (e.step === 'rinse') { dog.act('shake'); dog.coat.shake(0.25); for (let i = 0; i < 26; i++) bits.throw('drop', above().add(new THREE.Vector3(0, -0.6 * size, 0)), new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 2.4, (Math.random() - 0.5) * 4), 0.09, 0.8, 5); }
+      if (e.step === 'dry') setTimeout(() => { if (!dog.busy && hold !== 'work') perform('sneeze'); dog.act('shake'); dog.nudge(3); }, 250);
       setTimeout(() => { if (groom) { showWater(); guide(); } }); ui.showTool(tool, groom?.current ?? null);
     }
   }
@@ -230,21 +262,22 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
     });
     if (found < 0) return false;
     if (groom && !groom.allows('nails')) return true;
-    paw = found; sweep = 0; $('nail').hidden = false; return true;
+    dog.settle(); dog.sitting = false; dog.give = found; paw = found; sweep = 0; $('nail').hidden = false; return true;
   }
   $('snip').onclick = () => {
     if (paw < 0 || paused) return;
+    if (groom && !groom.touch(0.5)) return;
     const at = dog.paws()[paw], x = mark(); sound.clip();
     if (x > 0.72) groom ? groom.mistake('Cut a nail too short', 22, 'Too short! Clip before the red.') : ui.say('Too short! Clip before the red.');
     else if (x < 0.46) ui.say('Still a little long. Try again.');
-    else { nails[paw] = true; groom?.soothe(3); celebrate(at, 3); sound.chime([784]); paw = -1; $('nail').hidden = true; refresh(); }
+    else { nails[paw] = true; groom?.soothe(3); celebrate(at, 3); sound.chime([784]); paw = dog.give = -1; $('nail').hidden = true; refresh(); }
   };
   /** Marker position, sweeping back and forth. Sore hands make it jumpier. */
   const mark = () => 0.5 - 0.5 * Math.cos(sweep * 2.3 / (groom?.speed ?? 1));
   const setHeat = (by: number) => { heat = clamp(heat + by, 0.02, 0.98); };
   $('cooler').onclick = () => setHeat(-0.1); $('warmer').onclick = () => setHeat(0.1);
 
-  const giveTreat = () => { if (!groom || paused || !groom.treat()) return; sound.munch(); dog.act('munch'); celebrate(above(), 4); ui.showTreats(groom.treats); ui.say(`${dog.breed.pet} loved that.`, false, 1500); };
+  const giveTreat = () => { if (!groom || paused || !groom.treat()) return; sound.munch(); dog.act('munch'); setTimeout(() => { if (!paused && hold !== 'work') perform('tap'); }, 1500); celebrate(above(), 4); ui.showTreats(groom.treats); ui.say(`${dog.breed.pet} loved that.`, false, 1500); };
   $('treat').onclick = giveTreat; $('bell').onclick = () => { if (groom && !paused) { sound.bell(); finish(); } };
   $('again').onclick = () => { dog.arrive({ knots: true, dirt: true, grown: tool === 'trim' }); nails = [false, false, false, false]; };
   $('leave').onclick = goHome;
@@ -315,6 +348,21 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
     return true;
   }
 
+  /** Little behaviours between and during the work. */
+  function live(dt: number, busy: boolean) {
+    const calm = !groom || (groom.warning <= 0 && (groom.state === 'happy' || groom.state === 'uneasy'));
+    if (hold === 'work' || paw >= 0 || tool === 'nails' && !paused || !calm) idleIn = Math.max(idleIn, 2.5);
+    else if ((idleIn -= dt) < 0 && !dog.busy) { idleIn = 5 + Math.random() * 5; potter(); }
+    // Now and then the brush finds a spot that makes a back leg thump.
+    if (sweetFor > 0) { sweetFor -= dt; dog.thump = busy && calm ? 1 : 0; if (dog.thump) dog.joy = 1; }
+    else {
+      dog.thump = 0;
+      if (busy && (tool === 'brush' || tool === 'wash' || tool === 'dry') && (!groom || groom.state === 'happy') && over!.point.y < dog.breed.eye[1] - 0.25 && (sweetIn -= dt) < 0) {
+        sweetIn = 12 + Math.random() * 10; sweetFor = 1.9; groom?.soothe(4); ui.say('You found the good spot!', false, 1700); sound.tap(13, 0.14, 0.15); celebrate(above(), 3);
+      }
+    }
+  }
+
   const axisX = new THREE.Vector3(), axisY = new THREE.Vector3(), axisZ = new THREE.Vector3(), basis = new THREE.Matrix4(), goalQ = new THREE.Quaternion();
   let lastFrame = performance.now(), paintIn = 0;
 
@@ -324,7 +372,7 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
       const move = (turnGoal - turn) * (1 - Math.exp(-7 * dt)); turn += move; dog.nudge(-move * 1.6);
       if (Math.abs(turnGoal - turn) < 0.002) turnGoal = null;
     } else if (hold !== 'turn') { turn += turnSpeed * dt; turnSpeed *= Math.exp(-4 * dt); }
-    aim();
+    jolt = Math.max(0, jolt - dt); aim();
 
     if (!paused) {
       groom?.tick(dt);
@@ -343,12 +391,15 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
       const grip = groom?.speed ?? 1;
       hand.position.lerp(goal, 1 - Math.exp(-30 * grip ** 3 * dt)); hand.quaternion.slerp(goalQ, 1 - Math.exp(-14 * grip * dt));
       dog.look = at;
-      if (pressed) { busy = work(dt, at, axisY.clone()); if (busy) { groom?.soothe(dt * 1.4); dog.lean = clamp(-over.point.x * 2, -1, 1); } }
+      if (pressed && (!groom || tool === 'nails' || groom.touch(dt))) { busy = work(dt, at, axisY.clone()); if (busy) { groom?.soothe(dt * 1.4); dog.lean = clamp(-over.point.x * 2, -1, 1); } }
     } else { hand.visible = false; dog.look = null; last = null; lingering = 0; }
     if (hold !== 'work') { dog.lean = 0; last = null; }
     sound.working(busy && tool !== 'nails' ? tool : null);
 
-    if (groom) { dog.temper = groom.state === 'snapping' ? 1 : groom.state === 'upset' ? 0.65 : groom.state === 'uneasy' ? 0.15 : 0; $('bite').hidden = groom.hurt <= 0; if (groom.hurt > 0) $('bite-text').textContent = `Slower hands for ${Math.ceil(groom.hurt)}`; }
+    live(dt, busy);
+    const warned = groom ? groom.warning : 0; $('warn').hidden = warned <= 0; $('flash').classList.toggle('warn', warned > 0);
+    if (warned > 0) $('warn').querySelector('i')!.style.setProperty('--share', `${warned / WARNING * 100}%`);
+    if (groom) { dog.temper = warned > 0 ? 1 : groom.state === 'snapping' ? 1 : groom.state === 'upset' ? 0.65 : groom.state === 'uneasy' ? 0.15 : 0; $('bite').hidden = groom.hurt <= 0; if (groom.hurt > 0) $('bite-text').textContent = `Slower hands for ${Math.ceil(groom.hurt)}`; }
     else $('bite').hidden = true;
     if (!busy && !paused) dog.joy += ((groom ? groom.mood / 180 : 0.35) - dog.joy) * (1 - Math.exp(-0.5 * dt));
     if ((measureIn -= dt) < 0) { measureIn = 0.2; refresh(); }
@@ -373,7 +424,7 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
   };
   scene.add(dog.group); setShadow(dog.breed.feet, dog.breed.scale); hand.scale.setScalar(1); resize(); use('brush'); goHome();
   renderer.setAnimationLoop(frame);
-  if (import.meta.env.DEV) Object.assign(window, { game: { renderer, dogs, use, quality, resize, step, openDay, playFree, hear, finish, get dog() { return dog; }, get groom() { return groom; }, get nails() { return nails; }, get heat() { return heat; }, set heat(h: number) { heat = h; }, face: (t: number, l = 0.16, z = 1) => { turn = t; lift = l; zoom = z; turnGoal = null; } } });
+  if (import.meta.env.DEV) Object.assign(window, { game: { renderer, perform, potter, dogs, use, quality, resize, step, openDay, playFree, hear, finish, get dog() { return dog; }, get groom() { return groom; }, get nails() { return nails; }, get heat() { return heat; }, set heat(h: number) { heat = h; }, face: (t: number, l = 0.16, z = 1) => { turn = t; lift = l; zoom = z; turnGoal = null; } } });
 }
 
 try {

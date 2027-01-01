@@ -11,8 +11,14 @@ const ease = (from: number, to: number, rate: number, dt: number) => from + (to 
 function skin(color: string, roughness = 0.5) { return new THREE.MeshStandardMaterial({ color, roughness }); }
 
 /** Short things a dog does, and how many seconds each lasts. */
-const LASTS = { bark: 0.62, snap: 0.55, shake: 1.2, munch: 1.6, lick: 0.9 };
+const LASTS = { bark: 0.62, snap: 0.55, shake: 1.2, munch: 1.6, lick: 0.9, yawn: 1.9, sneeze: 0.95, sniff: 1.5, scratch: 2.6, bow: 2, stretch: 2.6, tap: 1.5, howl: 2.6, paw: 2.2 };
 export type Act = keyof typeof LASTS;
+/** Movements that carry on for a while, and can be cut short. */
+const LONG: Act[] = ['yawn', 'sniff', 'scratch', 'bow', 'stretch', 'tap', 'howl', 'paw'];
+
+/** Front left, front right, back left, back right: what each leg hangs from, and its two joints. */
+const LEGS = [['chest', 'armL', 'pawL'], ['chest', 'armR', 'pawR'], ['hips', 'thighL', 'hockL'], ['hips', 'thighR', 'hockR']] as const;
+const at = (b: BoneName) => BONES.indexOf(b);
 
 export class Dog {
   readonly group = new THREE.Group();
@@ -28,11 +34,18 @@ export class Dog {
   joy = 0.25;
   /** Which way the dog leans into a brush: -1 to 1. */
   lean = 0;
+  /** Sitting down, for as long as this is set. */
+  sitting = false;
+  /** A paw held up for the nail clipper, numbered as in `paws`, or -1. */
+  give = -1;
+  /** 0 to 1: a back leg thumps when a brush finds just the right spot. */
+  thump = 0;
 
   private readonly bones = Object.fromEntries(BONES.map(b => [b, new THREE.Object3D()])) as Record<BoneName, THREE.Object3D>;
   private readonly matrices = BONES.map(() => new THREE.Matrix4());
   private readonly inverse: THREE.Matrix4[];
   private readonly headHome: THREE.Vector3;
+  private readonly hipsHome: THREE.Vector3;
   private readonly geometry = new THREE.InstancedBufferGeometry();
   private readonly material: THREE.ShaderMaterial;
   private readonly rest: Float32Array;
@@ -51,7 +64,9 @@ export class Dog {
   private time = 0; private wagPhase = 0; private blinkIn = 1.5; private blink = 0;
   private glance = new THREE.Vector2(); private glanceIn = 2;
   private yaw = 0; private pitch = 0; private tilt = 0; private leaning = 0; private wagging = 0.3;
-  private mad = 0;
+  private mad = 0; private sit = 0; private bow = 0; private scratch = 0; private howl = 0; private kick = 0;
+  private readonly raised = [0, 0, 0, 0];
+  private readonly teeth = new THREE.Group();
   private sway = new THREE.Vector3(); private swayV = new THREE.Vector3();
 
   static async load(breed: Breed, sun: THREE.Vector3) {
@@ -101,7 +116,7 @@ export class Dog {
       o.position.fromArray(breed.bones[b]);
       if (p) { o.position.sub(new THREE.Vector3(...breed.bones[p])); this.bones[p].add(o); } else this.group.add(o);
     }
-    this.headHome = this.bones.head.position.clone();
+    this.headHome = this.bones.head.position.clone(); this.hipsHome = this.bones.hips.position.clone();
     this.inverse = BONES.map(b => new THREE.Matrix4().makeTranslation(-breed.bones[b][0], -breed.bones[b][1], -breed.bones[b][2]));
 
     // Fur
@@ -194,6 +209,12 @@ export class Dog {
     const mouth = new THREE.Mesh(grin, skin('#4a1a20', 0.8));
     mouth.scale.set(...lips.size);
     this.attach('head', mouth, ...lips.at);
+    // Teeth, for when a growl needs to be taken seriously
+    const ivory = skin('#fffaf0', 0.35), w = lips.size[0], front = lips.size[2];
+    for (const [x, z, long] of [[0.62, 0.72, 0.05], [0.36, 0.92, 0.026], [0.12, 0.98, 0.022], [0.78, 0.42, 0.028], [0.82, 0.16, 0.028]]) for (const side of [1, -1]) {
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(w * 0.13, long, 10), ivory); tooth.rotation.x = Math.PI; tooth.position.set(side * x * w, lips.size[1] * 0.55 - long / 2, z * front); this.teeth.add(tooth);
+    }
+    this.attach('head', this.teeth, ...lips.at);
     const philtrum = new THREE.Mesh(new THREE.CapsuleGeometry(0.005, nose.size[1], 4, 8), skin('#3a2018', 0.8));
     this.attach('head', philtrum, 0, nose.at[1] - nose.size[1] * 1.5, nose.at[2] - nose.size[2] * 0.25);
     const tg = new THREE.SphereGeometry(1, 24, 24), tp = tg.attributes.position;
@@ -230,13 +251,16 @@ export class Dog {
   nudge(x: number) { this.swayV.x += x; }
 
   /** Gets the coat ready for a visit. */
-  arrive(needs: Arrival) { this.coat.reset(needs); this.paint(); this.temper = 0; this.joy = 0.25; this.lean = 0; for (const k in this.acts) this.acts[k as Act] = 0; }
+  arrive(needs: Arrival) { this.coat.reset(needs); this.paint(); this.temper = this.thump = 0; this.joy = 0.25; this.lean = 0; this.give = -1; this.sitting = false; for (const k in this.acts) this.acts[k as Act] = 0; }
 
   /** 0 relaxed to 1 furious. */
   temper = 0;
   /** Seconds left of each short action. */
-  private readonly acts: Record<Act, number> = { bark: 0, snap: 0, shake: 0, munch: 0, lick: 0 };
-  act(what: Act) { this.acts[what] = LASTS[what]; }
+  private readonly acts: Record<Act, number> = { bark: 0, snap: 0, shake: 0, munch: 0, lick: 0, yawn: 0, sneeze: 0, sniff: 0, scratch: 0, bow: 0, stretch: 0, tap: 0, howl: 0, paw: 0 };
+  act(what: Act) { if (LONG.includes(what)) this.settle(); this.acts[what] = LASTS[what]; }
+  /** Stops any long movement, so the dog stands still to be groomed. */
+  settle() { for (const k of LONG) this.acts[k] = 0; }
+  get busy() { return LONG.some(k => this.acts[k] > 0); }
 
   update(dt: number) {
     this.time += dt;
@@ -293,10 +317,34 @@ export class Dog {
     b.jaw.rotation.x = Math.max(b.jaw.rotation.x * (1 - temper * 0.7), bark * 0.5, snap * 0.55, munch * 0.3);
     this.tongue.visible = temper < 0.6 || lick > 0; this.tongue.rotation.x = -lick * 0.9;
 
+    // Whole-body movements. Each eases in and out, so cutting one short still looks smooth.
+    const on = (k: Act) => this.acts[k] > 0, k = this.breed.bones, near = Math.sin(this.group.rotation.y) < 0 ? 0 : 1, flip = near ? -1 : 1;
+    this.sit = ease(this.sit, this.sitting || on('scratch') || on('howl') ? 1 : 0, 5, dt);
+    this.bow = ease(this.bow, on('bow') || on('stretch') ? 1 : 0, 5, dt);
+    this.scratch = ease(this.scratch, on('scratch') ? 1 : 0, 6, dt);
+    this.howl = ease(this.howl, on('howl') ? 1 : 0, 4, dt);
+    this.kick = ease(this.kick, this.thump, 5, dt);
+    const sit = this.sit, bow = this.bow, scratch = this.scratch, howl = this.howl, yawn = Math.max(wave('yawn'), on('stretch') ? wave('stretch') * 0.9 : 0), sniff = on('sniff') ? wave('sniff') : 0;
+    const sneezing = on('sneeze') ? 1 - this.acts.sneeze / LASTS.sneeze : 0, windUp = sneezing && sneezing < 0.6 ? sneezing / 0.6 : 0, achoo = sneezing >= 0.6 ? Math.sin((sneezing - 0.6) / 0.4 * Math.PI) : 0;
+    const reach = k.armL[2] - k.hips[2], rump = k.thighL[2] - k.hips[2], armLength = k.armL[1] - k.pawL[1];
+    // Bowing tips the chest down; sitting drops the rump while the shoulders stay up.
+    const dip = Math.min(0.5, armLength * 0.72 / reach) * bow, drop = Math.max(0, k.thighL[1] - 0.16) * sit, back = Math.asin(Math.min(0.75, drop / (reach - rump)));
+    b.hips.position.y = this.hipsHome.y - drop + Math.sin(back) * -rump * 0.5 + bow * 0.03; b.hips.position.z = this.hipsHome.z + (1 - Math.cos(back)) * reach * 0.6;
+    b.hips.rotation.x = dip - back + Math.sin(this.wagPhase) * 0.01 * joy;
+    b.hips.rotation.y += Math.sin(t * 15) * bow * (on('bow') ? 0.09 : 0); b.hips.rotation.z += flip * scratch * 0.1;
+    b.head.rotation.x += -dip * 1.15 + back * 0.85 - yawn * 0.38 - howl * 0.85 - windUp * 0.3 + achoo * 0.55 + sniff * (0.2 + Math.sin(t * 24) * 0.05);
+    b.head.rotation.z -= flip * scratch * 0.34; b.head.rotation.y += flip * scratch * 0.25;
+    b.head.position.z += sniff * 0.06;
+    b.jaw.rotation.x = Math.max(b.jaw.rotation.x * (1 - windUp) * (1 - howl * 0.5), yawn * 0.62, achoo * 0.4, howl * 0.26);
+    if (yawn > 0.2) this.tongue.rotation.x = -yawn * 0.35;
+    b.tail1.rotation.x -= back * 0.8 + sit * 0.25; b.tail1.rotation.x += bow * 0.45;
+    b.earL.rotation.x -= (yawn + howl) * 0.3; b.earR.rotation.x -= (yawn + howl) * 0.3;
+    this.teeth.visible = temper > 0.5 || snap > 0;
+
     // Blink, and squint with pleasure
     if ((this.blinkIn -= dt) < 0) { this.blinkIn = 1.8 + Math.random() * 3.5; this.blink = 1; }
     this.blink = Math.max(0, this.blink - dt * 5.5);
-    const blink = Math.sin(this.blink * Math.PI), smile = clamp((joy - 0.55) * 1.4, 0, 0.5);
+    const blink = Math.max(Math.sin(this.blink * Math.PI), yawn, howl * 0.9, windUp * 0.8, achoo), smile = clamp((joy - 0.55) * 1.4, 0, 0.5);
     for (const l of this.lids) l.rotation.x = -0.85 + Math.max(blink * 2.25, smile * 0.25);
     for (const l of this.underLids) l.rotation.x = Math.PI + 1.0 - smile * 1.3;
 
@@ -308,6 +356,38 @@ export class Dog {
     this.group.updateMatrixWorld(true);
     const home = this.group.matrixWorld.clone().invert();
     BONES.forEach((name, i) => this.matrices[i].multiplyMatrices(home, b[name].matrixWorld).multiply(this.inverse[i]));
+
+    // Legs hang from the moving body but keep their paws planted, unless a paw is busy.
+    const tapping = on('tap') ? wave('tap') : 0;
+    LEGS.forEach(([body, top, end], i) => {
+      const front = i < 2, side = i % 2 ? -1 : 1, own = i % 2 === near, rest = new THREE.Vector3(...k[end]), from = new THREE.Vector3(...k[top]), down = rest.clone().sub(from), long = down.length();
+      const hang = from.clone().applyMatrix4(this.matrices[at(body)]), paw = rest.clone();
+      const lifted = this.raised[i] = ease(this.raised[i], this.give === i || (front && own && on('paw')) ? 1 : 0, 7, dt);
+      let bend = 0;
+      if (front) {
+        // The forearm keeps its length, so a lower shoulder pushes the paw forward.
+        const fall = hang.y - paw.y; paw.z += (hang.z + Math.sqrt(Math.max(0, long * long - fall * fall)) - paw.z) * bow;
+        const step = Math.max(0, Math.sin(t * 17 + i * Math.PI)) * tapping;
+        paw.y += long * (lifted * 0.5 + step * 0.22); paw.z += long * (lifted * 0.62 + step * 0.12); bend = lifted * 0.55 + step * 0.35;
+        if (lifted > 0.01 && on('paw')) { const shakeIt = Math.sin(t * 9) * 0.05 * lifted; paw.y += shakeIt; }
+      } else {
+        paw.z += sit * long * 0.72; paw.y -= sit * 0.09; paw.x += side * sit * 0.05;
+        const thump = own ? this.kick * Math.max(0, Math.sin(t * 30)) : 0;
+        paw.y += long * (lifted * 0.42 + thump * 0.3); paw.z += long * (thump * 0.25 - lifted * 0.3); bend = lifted * 0.7 - thump * 0.35 - sit * 0.5;
+        if (own && scratch > 0.01) {
+          const rub = Math.sin(t * 46), goal = new THREE.Vector3(side * (Math.abs(rest.x) + 0.2), hang.y + long * (0.3 + rub * 0.1), hang.z + long * 0.95);
+          paw.lerp(goal, scratch); bend = THREE.MathUtils.lerp(bend, -2.15 + rub * 0.16, scratch);
+        }
+      }
+      const to = paw.clone().sub(hang), stretch = clamp(to.length() / long, 0.5, 1.3), d = down.clone().normalize();
+      const e = new THREE.Matrix4().set(1 + (stretch - 1) * d.x * d.x, (stretch - 1) * d.x * d.y, (stretch - 1) * d.x * d.z, 0, (stretch - 1) * d.y * d.x, 1 + (stretch - 1) * d.y * d.y, (stretch - 1) * d.y * d.z, 0, (stretch - 1) * d.z * d.x, (stretch - 1) * d.z * d.y, 1 + (stretch - 1) * d.z * d.z, 0, 0, 0, 0, 1);
+      const turn = new THREE.Quaternion().setFromUnitVectors(d, to.normalize());
+      this.matrices[at(top)].makeRotationFromQuaternion(turn).multiply(e).setPosition(0, 0, 0);
+      this.matrices[at(top)].premultiply(new THREE.Matrix4().makeTranslation(hang.x, hang.y, hang.z)).multiply(this.inverse[at(top)]);
+      // The foot joins wherever the leg really ends.
+      const foot = rest.clone().applyMatrix4(this.matrices[at(top)]);
+      this.matrices[at(end)].makeRotationX(bend).setPosition(foot).multiply(this.inverse[at(end)]);
+    });
   }
 
   /** Works out the dog's current surface so the pointer can find it. */
@@ -348,7 +428,7 @@ export class Dog {
   /** World positions of the four paws. */
   paws() {
     const [x, front, back] = this.breed.feet;
-    return [[x, front], [-x, front], [x, back], [-x, back]].map(([px, z]) => this.group.localToWorld(new THREE.Vector3(px, 0.07, z + 0.1)));
+    return [[x, front], [-x, front], [x, back], [-x, back]].map(([px, z], i) => this.group.localToWorld(new THREE.Vector3(px, 0.07, z + 0.1).applyMatrix4(this.matrices[at(LEGS[i][2])])));
   }
 
   /** World position above a numbered knot, to guide the player. */

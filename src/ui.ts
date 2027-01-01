@@ -54,6 +54,9 @@ let hide = 0;
 export function say(text: string, loud = false, time = 2600) {
   const s = $('say'); s.textContent = text; s.classList.toggle('loud', loud); s.classList.add('on'); clearTimeout(hide); hide = setTimeout(() => s.classList.remove('on'), time) as unknown as number;
 }
+/** Clears the bubble at once, to make room for something urgent. */
+export function hush() { clearTimeout(hide); $('say').classList.remove('on'); }
+export function flash() { const f = $('flash'); f.classList.remove('bite'); void f.offsetWidth; f.classList.add('bite'); }
 export const coach = (text: string) => { const c = $('hint'); if (c.textContent !== text) c.textContent = text; c.hidden = !text; };
 
 function paws(n: number) { const p = el('div', '', 'paws'); p.setAttribute('role', 'img'); p.setAttribute('aria-label', `${n} out of 5 paws`); p.innerHTML = Array.from({ length: 5 }, (_, i) => `<i class="${i < n ? 'on' : ''}">${icon('paw')}</i>`).join(''); return p; }
