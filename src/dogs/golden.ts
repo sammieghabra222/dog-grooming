@@ -11,6 +11,8 @@ const CREAM = '#f8e3bf';
 export const golden: Breed = {
   id: 'golden',
   name: 'Golden Retriever',
+  pet: 'Biscuit',
+  scale: 1,
   cell: 0.0235,
   bones: {
     root: [0, 0, 0],
@@ -26,7 +28,11 @@ export const golden: Breed = {
   },
   eye: [0.113, 1.692, 0.8],
   eyeRadius: 0.052,
+  iris: '#5a2c12',
   lid: '#d9a662',
+  coat: { lie: 1, curl: 0, shine: 1, fine: 1 },
+  mess: ['knot', 'knots'],
+  feet: [0.19, 0.5, -0.7],
   nose: { at: [0, 1.63, 1.155], size: [0.066, 0.05, 0.05] },
   mouth: { at: [0, 1.452, 0.92], size: [0.108, 0.036, 0.215] },
   tongue: { at: [0, 1.476, 0.91], size: 0.8 },

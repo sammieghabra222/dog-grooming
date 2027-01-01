@@ -1,5 +1,6 @@
-import type { Blob, Breed, Spot, Vec3 } from '../src/dogs/types.ts';
+import type { Breed, Spot, Vec3 } from '../src/dogs/types.ts';
 import { BONES } from '../src/dogs/types.ts';
+import { expand, fieldOf, flip } from '../src/dogs/field.ts';
 
 /** Turns a breed's blobs into a skinned, coloured, fur-ready mesh. */
 export interface Sculpt {
@@ -8,53 +9,14 @@ export interface Sculpt {
   skinIndex: Uint8Array; skinWeight: Float32Array; index: Uint32Array;
 }
 
-type Dist = (x: number, y: number, z: number) => number;
-interface Part extends Blob { dist: Dist; rgb: Vec3 }
-
 const norm = (v: Vec3): Vec3 => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const smooth = (t: number) => { t = clamp(t); return t * t * (3 - 2 * t); };
 const hex = (s: string): Vec3 => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16) / 255) as Vec3;
-const flip = (v: Vec3): Vec3 => [-v[0], v[1], v[2]];
-
-function distance(b: Blob): Dist {
-  if (b.b) {
-    const [ax, ay, az] = b.a, d = b.b.map((v, i) => v - b.a[i]), dd = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
-    const [r0, r1] = b.r;
-    return (x, y, z) => {
-      const px = x - ax, py = y - ay, pz = z - az, t = clamp((px * d[0] + py * d[1] + pz * d[2]) / dd);
-      return Math.hypot(px - d[0] * t, py - d[1] * t, pz - d[2] * t) - (r0 + (r1 - r0) * t);
-    };
-  }
-  const [rx, ry, rz] = b.r as Vec3, [cx, cy, cz] = b.a, [ex, ey, ez] = b.rot ?? [0, 0, 0];
-  const sx = Math.sin(-ex), kx = Math.cos(ex), sy = Math.sin(-ey), ky = Math.cos(ey), sz = Math.sin(-ez), kz = Math.cos(ez);
-  return (x, y, z) => {
-    let px = x - cx, py = y - cy, pz = z - cz, t;
-    t = px * kz - py * sz; py = px * sz + py * kz; px = t;
-    t = px * ky + pz * sy; pz = -px * sy + pz * ky; px = t;
-    t = py * kx - pz * sx; pz = py * sx + pz * kx; py = t;
-    const k0 = Math.hypot(px / rx, py / ry, pz / rz), k1 = Math.hypot(px / rx ** 2, py / ry ** 2, pz / rz ** 2);
-    return k1 < 1e-6 ? -Math.min(rx, ry, rz) : k0 * (k0 - 1) / k1;
-  };
-}
 
 export function sculpt(breed: Breed): Sculpt {
-  const parts: Part[] = breed.blobs.flatMap(b => {
-    const all = [b];
-    if (b.mirror) all.push({ ...b, a: flip(b.a), b: b.b && flip(b.b), rot: b.rot && [b.rot[0], -b.rot[1], -b.rot[2]], flow: b.flow === 'face' ? b.flow : flip(b.flow) });
-    return all.map(p => ({ ...p, dist: distance(p), rgb: hex(p.color) }));
-  });
-  const spots: Spot[] = breed.spots.flatMap(s => s.mirror ? [s, { ...s, at: flip(s.at) }] : [s]);
-
-  const field: Dist = (x, y, z) => {
-    let d = 1e3;
-    for (const p of parts) {
-      const e = p.dist(x, y, z), k = p.blend ?? 0.1;
-      const h = Math.max(k - Math.abs(d - e), 0) / k;
-      d = Math.min(d, e) - h * h * h * k / 6;
-    }
-    return d;
-  };
+  const parts = expand(breed.blobs).map(p => ({ ...p, rgb: hex(p.color) })), field = fieldOf(parts);
+  const spots: Spot[] = breed.spots.flatMap(s => s.mirror ? [s, { ...s, at: flip(s.at), flow: s.flow && flip(s.flow) }] : [s]);
   const gradient = (x: number, y: number, z: number): Vec3 => {
     const e = 0.004;
     return norm([field(x + e, y, z) - field(x - e, y, z), field(x, y + e, z) - field(x, y - e, z), field(x, y, z + e) - field(x, y, z - e)]);
@@ -71,8 +33,11 @@ export function sculpt(breed: Breed): Sculpt {
   hi[0] = Math.ceil(Math.max(hi[0], -lo[0]) / s) * s; lo[0] = -hi[0];
   const n = lo.map((l, i) => Math.round((hi[i] - l) / s) + 1), stepY = n[0], stepZ = n[0] * n[1];
   const grid = new Float32Array(n[0] * n[1] * n[2]);
-  for (let z = 0, g = 0; z < n[2]; z++) for (let y = 0; y < n[1]; y++) for (let x = 0; x < n[0]; x++, g++)
-    grid[g] = field(lo[0] + x * s, lo[1] + y * s, lo[2] + z * s);
+  for (let z = 0, g = 0; z < n[2]; z++) for (let y = 0; y < n[1]; y++) for (let x = 0; x < n[0];) {
+    const d = field(lo[0] + x * s, lo[1] + y * s, lo[2] + z * s);
+    // Far from the skin, its distance tells us how many points ahead are on the same side.
+    for (let skip = Math.max(1, Math.floor(Math.abs(d) * 0.5 / s)); skip-- && x < n[0]; x++) grid[g++] = d;
+  }
 
   const cell = new Int32Array(grid.length).fill(-1), pos: number[] = [], index: number[] = [];
   const corner = [0, 1, stepY, stepY + 1, stepZ, stepZ + 1, stepZ + stepY, stepZ + stepY + 1];
@@ -135,10 +100,15 @@ export function sculpt(breed: Breed): Sculpt {
     fur /= total;
     for (let k = 0; k < 3; k++) rgb[k] /= total;
     for (const q of spots) {
-      const t = smooth(1.5 - 1.5 * Math.hypot(p[0] - q.at[0], p[1] - q.at[1], p[2] - q.at[2]) / q.radius);
-      if (q.fur) fur *= 1 + (q.fur - 1) * t;
+      const r = typeof q.radius === 'number' ? [q.radius, q.radius, q.radius] : q.radius;
+      const far = Math.hypot((p[0] - q.at[0]) / r[0], (p[1] - q.at[1]) / r[1], (p[2] - q.at[2]) / r[2]), t = smooth((1 - far) / (q.edge ?? 0.66));
+      if (t <= 0) continue;
+      if (q.fur !== undefined) fur *= 1 + (q.fur - 1) * t;
+      if (q.length !== undefined) fur += (q.length - fur) * t;
+      if (q.flow) { const f = norm(q.flow), l = Math.hypot(...flow) || 1; for (let k = 0; k < 3; k++) flow[k] = flow[k] / l * (1 - t) + f[k] * t; }
       if (q.color) { const c = hex(q.color); for (let k = 0; k < 3; k++) rgb[k] += (c[k] - rgb[k]) * t * (q.amount ?? 1); }
     }
+    fur = Math.min(fur, MAX_FUR);
     // Lay the fur flat: keep only the part of the flow that runs along the skin.
     const into = flow[0] * nrm[0] + flow[1] * nrm[1] + flow[2] * nrm[2];
     const comb = norm([flow[0] - nrm[0] * into, flow[1] - nrm[1] * into, flow[2] - nrm[2] * into]);

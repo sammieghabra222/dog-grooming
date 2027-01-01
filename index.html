@@ -3,17 +3,19 @@
 <head>
 <meta charset="utf-8">
 <title>Dog grooming shop</title>
-<meta name="claude:search" content="A 3D browser game about grooming dogs. This first version has one fluffy, lifelike Golden Retriever on a grooming table that the player turns around and brushes until every knot in its fur is gone. Works by touch or mouse. Also: pet salon game, dog brushing, furry 3D dog.">
+<meta name="claude:search" content="A 3D browser game about grooming dogs. Ten breeds, from a Yorkshire Terrier to a Siberian Husky, take turns on a grooming table, where the player turns each one around and brushes until every knot in its fur is gone. Works by touch or mouse. Also: pet salon game, dog brushing, furry 3D dog.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 </head>
 <body>
 <canvas id="view" aria-label="A Golden Retriever on a grooming table. Drag on the dog to brush it, or beside it to turn it."></canvas>
-<div class="card"><h1>Biscuit</h1><p id="status" role="status"></p><div id="pips" aria-hidden="true"></div></div>
+<div class="card"><h1 id="pet">Biscuit</h1><p id="breed"></p><p id="status" role="status"></p><div id="pips" aria-hidden="true"></div></div>
 <button id="left" class="turn" aria-label="Turn the dog left"><svg viewBox="0 0 32 32"><path d="M8 11v8h8M8.500 18.500A10 10 0 1 1 10 24.500"/></svg></button>
 <p id="hint">Drag on Biscuit to brush. Drag beside Biscuit to turn.</p>
 <button id="again" hidden>Mess it up again</button>
 <button id="right" class="turn" aria-label="Turn the dog right"><svg viewBox="0 0 32 32"><path d="M24 11v8h-8M23.500 18.500A10 10 0 1 0 22 24.500"/></svg></button>
+<button id="pick">Choose a dog</button>
 <p id="speed"></p>
+<dialog id="dogs" aria-labelledby="dogs-title"><h2 id="dogs-title">Who is next?</h2><div id="list"></div><button id="close">Keep this dog</button></dialog>
 <div id="loading">Biscuit is on the way in</div>
 <script type="module" src="/src/main.ts"></script>
 </body>

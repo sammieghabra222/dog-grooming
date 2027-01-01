@@ -7,13 +7,6 @@ import { furMaterial } from './furMaterial.ts';
 const MAX_FUR = 0.4;
 const ease = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
-function bytesFrom(url: string): Promise<ArrayBuffer> {
-  if (!url.startsWith('data:')) return fetch(url).then(r => r.arrayBuffer());
-  const text = atob(url.slice(url.indexOf(',') + 1)), out = new Uint8Array(text.length);
-  for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i);
-  return Promise.resolve(out.buffer);
-}
-
 function skin(color: string, roughness = 0.5) { return new THREE.MeshStandardMaterial({ color, roughness }); }
 
 export class Dog {
@@ -22,6 +15,8 @@ export class Dog {
   /** Current on-screen shape in the dog's own space, refreshed by `pose`. */
   readonly shape: Float32Array;
   readonly triangles: number;
+  /** How far the brush works from its centre. Deep coats spread out, so it covers more there. */
+  readonly reach: number;
   /** Where the dog looks, in world space; null to look around idly. */
   look: THREE.Vector3 | null = null;
   /** 0 calm to 1 delighted. */
@@ -51,7 +46,11 @@ export class Dog {
   private yaw = 0; private pitch = 0; private tilt = 0; private leaning = 0; private wagging = 0.3;
   private sway = new THREE.Vector3(); private swayV = new THREE.Vector3();
 
-  static async load(breed: Breed, url: string, sun: THREE.Vector3) { return new Dog(breed, await bytesFrom(url), sun); }
+  static async load(breed: Breed, sun: THREE.Vector3) {
+    const file = await fetch(`dogs/${breed.id}.bin`);
+    if (!file.ok) throw new Error(`Could not load ${breed.id}: ${file.status}`);
+    return new Dog(breed, await file.arrayBuffer(), sun);
+  }
 
   readonly breed: Breed;
 
@@ -69,6 +68,7 @@ export class Dog {
     this.triangles = tri / 3;
     this.shape = new Float32Array(n * 3);
     this.fur = Float32Array.from({ length: n }, (_, v) => comb[v * 4 + 3] / 127 * MAX_FUR);
+    this.reach = 0.2 + this.fur.reduce((a, b) => a + b, 0) / n * 0.3;
     const region = Uint8Array.from({ length: n }, (_, v) => this.normal[v * 4 + 3]);
     // Knots fade out raggedly at their edges.
     const start = Float32Array.from(region, (r, v) => {
@@ -101,12 +101,14 @@ export class Dog {
     g.setAttribute('aKnot', new THREE.BufferAttribute(this.knotBytes, 1, true).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aDyn', new THREE.BufferAttribute(this.dynBytes, 4, true).setUsage(THREE.DynamicDrawUsage));
     g.setIndex(new THREE.BufferAttribute(this.index, 1));
-    this.material = furMaterial(this.matrices, sun);
+    this.material = furMaterial(this.matrices, sun, breed.coat);
     const body = new THREE.Mesh(g, this.material);
     body.frustumCulled = false;
     this.group.add(body);
     this.layers = 24;
     this.addFace(sun);
+    if (breed.bow) this.addBow(breed.bow);
+    this.group.scale.setScalar(breed.scale);
     this.paint();
   }
 
@@ -134,13 +136,13 @@ export class Dog {
       rim.scale.set(r * 1.13, r * 1.1, r * 0.95); rim.rotation.y = side * 0.35; rim.rotation.z = side * 0.12;
       this.attach('head', rim, side * eye[0], eye[1], eye[2] - r * 0.14);
       const mat = new THREE.ShaderMaterial({
-        uniforms: { uLook: { value: new THREE.Vector3(0, 0, 1) }, uSun: { value: sun } },
+        uniforms: { uLook: { value: new THREE.Vector3(0, 0, 1) }, uSun: { value: sun }, uIris: { value: new THREE.Color(this.breed.iris).convertLinearToSRGB() } },
         vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV;
           void main(){ vP=position; vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.); vV=cameraPosition-w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-        fragmentShader: `uniform vec3 uLook; uniform vec3 uSun; varying vec3 vP; varying vec3 vN; varying vec3 vV;
+        fragmentShader: `uniform vec3 uLook; uniform vec3 uIris; uniform vec3 uSun; varying vec3 vP; varying vec3 vN; varying vec3 vV;
           float spot(vec3 p, vec3 at, float size){ float d=distance(normalize(p),normalize(at)); return 1.-smoothstep(size*.8,size,d); }
           void main(){ vec3 p=normalize(vP); float d=distance(p,normalize(uLook));
-            vec3 iris=mix(vec3(.24,.10,.035),vec3(.05,.02,.01),smoothstep(-.5,.5,p.y-uLook.y));
+            vec3 iris=mix(pow(uIris,vec3(2.2))*2.2,pow(uIris,vec3(2.2))*.5,smoothstep(-.5,.5,p.y-uLook.y));
             vec3 c=mix(vec3(.012,.008,.01),iris,smoothstep(.55,.72,d));
             c=mix(c,vec3(.05,.022,.014),smoothstep(.78,.95,d));
             c+=vec3(.2,.27,.32)*pow(1.-max(0.,dot(normalize(vN),normalize(vV))),3.)*.6;
@@ -186,6 +188,16 @@ export class Dog {
     tg.computeVertexNormals();
     this.tongue = this.attach('jaw', new THREE.Mesh(tg, skin('#f0788a', 0.42)), ...tongue.at);
     this.tongue.scale.setScalar(tongue.size);
+  }
+
+  private addBow({ at, color }: NonNullable<Breed['bow']>) {
+    const bow = new THREE.Group(), ribbon = skin(color, 0.55), loop = new THREE.SphereGeometry(1, 20, 14);
+    for (const side of [1, -1]) {
+      const wing = new THREE.Mesh(loop, ribbon); wing.scale.set(0.062, 0.042, 0.026); wing.position.x = side * 0.058; wing.rotation.z = side * 0.35; bow.add(wing);
+    }
+    const middle = new THREE.Mesh(loop, ribbon); middle.scale.setScalar(0.024); middle.position.z = 0.012; bow.add(middle);
+    bow.rotation.x = -0.25;
+    this.attach('head', bow, ...at);
   }
 
   /** Copies brushing results to the graphics card. */

@@ -60,19 +60,23 @@ export function buildRoom(scene: THREE.Scene) {
   part(new THREE.CylinderGeometry(1.5, 1.5, 0.1, 72), mat('#ff7d6b', 0.85), -0.05);
   const trim = part(new THREE.TorusGeometry(1.5, 0.055, 12, 90), mat('#ffffff', 0.35), -0.05); trim.rotation.x = Math.PI / 2;
   part(new THREE.CylinderGeometry(0.2, 0.26, 3, 32), mat('#e8f1f2', 0.3), -1.6);
-  const shade = canvas(512, 512, c => {
-    c.scale(512 / 3, 512 / 3); c.translate(1.5, 1.5);
+  const shade = canvas(512, 512, () => {});
+  /** Draws soft shadows under one dog's body and paws. */
+  const setShadow = ([px, front, back]: readonly [number, number, number], scale: number) => {
+    const c = (shade.image as HTMLCanvasElement).getContext('2d')!; c.resetTransform(); c.clearRect(0, 0, 512, 512);
+    c.scale(512 / 3, 512 / 3); c.translate(1.5, 1.5); c.scale(scale, scale);
     const blob = (x: number, z: number, rx: number, rz: number, a: number) => {
       c.save(); c.translate(x, z); c.scale(rx, rz); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
       g.addColorStop(0, `rgba(96,18,20,${a})`); g.addColorStop(0.5, `rgba(96,18,20,${a * 0.55})`); g.addColorStop(1, 'rgba(96,18,20,0)');
       c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore();
     };
-    blob(0, -0.1, 0.62, 1.2, 0.5);
-    for (const x of [-0.19, 0.19]) { blob(x, 0.5, 0.17, 0.22, 0.8); blob(x, -0.7, 0.17, 0.22, 0.8); }
-  });
+    blob(0, (front + back) / 2, px + 0.43, (front - back) / 2 + 0.6, 0.5);
+    for (const x of [-px, px]) { blob(x, front, 0.17, 0.22, 0.8); blob(x, back, 0.17, 0.22, 0.8); }
+    shade.needsUpdate = true;
+  };
   const shadow = part(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false }), 0.004);
   shadow.rotation.x = -Math.PI / 2;
-  return table;
+  return { table, setShadow };
 }
 
 /** A paddle brush whose bristles point along -Y and whose handle runs along +X. */

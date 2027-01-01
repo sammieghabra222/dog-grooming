@@ -1,8 +1,12 @@
 import * as THREE from 'three';
 import { BONES } from './dogs/types.ts';
+import type { Coat } from './dogs/types.ts';
 
 /** A tiling block of hair cross-sections. Red is distance to the nearest hair, green is that hair's random height. */
+let strands: THREE.Data3DTexture | undefined;
+
 function strandTexture(): THREE.Data3DTexture {
+  if (strands) return strands;
   const size = 64, cells = 16, k = cells / size;
   let seed = 7;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
@@ -22,12 +26,12 @@ function strandTexture(): THREE.Data3DTexture {
   t.format = THREE.RGFormat; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping;
   t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = true; t.needsUpdate = true;
-  return t;
+  return strands = t;
 }
 
 const vertexShader = /* glsl */ `
 uniform mat4 uBones[${BONES.length}];
-uniform float uLayers;
+uniform float uLayers, uLie, uCurl;
 uniform vec3 uSway;
 in vec4 aSkinIndex, aSkinWeight, aColor, aDyn;
 in vec3 aComb;
@@ -49,9 +53,9 @@ void main() {
   vec3 comb = normalize(mix(natural, aDyn.xyz - n * dot(aDyn.xyz, n), aDyn.w * .75) + .001);
   float len = aFur * (1.0 - .18 * aKnot);
   vec3 mess = wobble(position);
-  comb += mess * aKnot * 1.35 + mess * .13;
+  comb += mess * (aKnot * 1.35 + .13 + uCurl * .5);
   // Long hair hangs further over than short hair.
-  float lie = mix(.55, 1.15, smoothstep(.04, .2, aFur));
+  float lie = mix(.55, 1.15, smoothstep(.04, .2, aFur)) * uLie;
   vec3 hair = n * (h * (1.0 - .32 * h * lie)) + comb * h * h * lie * .85 + vec3(0., -.22, 0.) * h * h * lie;
   hair += uSway * h * h * smoothstep(.03, .18, aFur);
   vec3 p = (m * vec4(position, 1.0)).xyz + hair * len;
@@ -59,7 +63,7 @@ void main() {
   gl_Position = projectionMatrix * mv;
   vRest = position;
   // Stretch locks along the way the hair lies.
-  vLock = position - aComb * dot(position, aComb) * .75; vColor = aColor.rgb; vAo = aColor.a; vH = h; vKnot = aKnot; vLen = len;
+  vLock = position - aComb * dot(position, aComb) * .75 * (1.0 - uCurl); vColor = aColor.rgb; vAo = aColor.a; vH = h; vKnot = aKnot; vLen = len;
   vNormal2 = normalize(mat3(modelMatrix) * (n + comb * .25 * h));
   vHair = normalize(mat3(modelMatrix) * (n * .5 + comb));
   vView = cameraPosition - (modelMatrix * vec4(p, 1.0)).xyz;
@@ -70,22 +74,22 @@ precision highp float;
 precision highp sampler3D;
 uniform sampler3D uStrands;
 uniform vec3 uSun;
-uniform float uStep;
+uniform float uStep, uCurl, uShine, uFine, uGrizzle;
 in vec3 vRest, vLock, vColor, vNormal2, vHair, vView;
 in float vH, vKnot, vAo, vLen;
 out vec4 color;
 
 void main() {
-  vec2 hair = texture(uStrands, vRest * 7.0).rg;
-  vec2 tuft = texture(uStrands, vLock * 1.05 + .31).rg;
+  vec2 hair = texture(uStrands, vRest * 7.0 * uFine).rg;
+  vec2 tuft = texture(uStrands, vLock * mix(1.05, 1.5, uCurl) + .31).rg;
   float lock = 1.0 - smoothstep(.1, .85, tuft.r);
   float alpha = 1.0;
   if (vH > .001) {
     // Jitter each pixel's height by up to half a layer to hide the steps between layers.
     float h = vH + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) * uStep;
-    float top = mix(.62, 1.0, hair.g) * mix(.62, 1.0, lock);
+    float top = mix(.62, 1.0, hair.g) * mix(mix(.62, .74, uCurl), 1.0, lock);
     top *= mix(1.0, .55 + .6 * lock, vKnot);
-    float radius = .78 * sqrt(max(0.0, 1.0 - h / top));
+    float radius = .78 * pow(max(0.0, 1.0 - h / top), mix(.5, .22, uCurl));
     alpha = clamp((radius - hair.r) / max(fwidth(hair.r), .04) + .5, 0.0, 1.0);
     if (alpha < .1) discard;
   }
@@ -93,24 +97,28 @@ void main() {
   vec3 base = pow(vColor, vec3(2.2));
   // Short, sleek fur shows less variation than long locks.
   float longHair = smoothstep(.02, .09, vLen);
+  base *= mix(1.0, mix(.72, 1.06, lock), uCurl * longHair);
   base *= mix(1.0, mix(.84, 1.14, hair.g) * mix(.87, 1.07, lock), mix(.35, 1.0, longHair));
   base = mix(base, base * vec3(.44, .36, .32), vKnot * .9);
-  float depth = mix(1.0, mix(.42, 1.1, pow(vH, .75)), smoothstep(.015, .07, vLen));
+  base *= mix(1.0, mix(.45, 1.75, smoothstep(.25, .75, hair.g)), uGrizzle * (1.0 - smoothstep(.25, .6, vColor.g)));
+  float depth = mix(1.0, mix(mix(.42, .62, uCurl), 1.1, pow(vH, .75)), smoothstep(.015, .07, vLen));
   float sun = pow(clamp(dot(N, uSun) * .5 + .5, 0.0, 1.0), 1.5);
   float sky = N.y * .5 + .5;
   vec3 light = vec3(1.0, .93, .82) * sun * 1.0 + mix(vec3(.36, .27, .25), vec3(.46, .5, .56), sky);
   float th = dot(T, normalize(uSun + V));
-  float shine = pow(max(0.0, 1.0 - th * th), 24.0) * sun * mix(.1, .26, longHair) * (1.0 - vKnot) * vH;
+  float shine = pow(max(0.0, 1.0 - th * th), 24.0) * sun * mix(.1, .26, longHair) * uShine * (1.0 - vKnot) * vH;
   float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0) * .28 * (.3 + sky) * vH;
   vec3 c = base * light * depth * mix(.45, 1.0, vAo) + vec3(1.0, .88, .68) * shine + base * rim * 1.6;
+  // Bare skin has a soft sheen.
+  c += vec3(1.0, .9, .85) * pow(max(0.0, dot(N, normalize(uSun + V))), 14.0) * .13 * (1.0 - smoothstep(.002, .006, vLen));
   color = vec4(pow(c, vec3(1.0 / 2.2)), alpha);
 }`;
 
-export function furMaterial(bones: THREE.Matrix4[], sun: THREE.Vector3): THREE.ShaderMaterial {
+export function furMaterial(bones: THREE.Matrix4[], sun: THREE.Vector3, coat: Coat): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader, fragmentShader, alphaToCoverage: true,
     uniforms: {
-      uBones: { value: bones }, uLayers: { value: 24 }, uStep: { value: 0 },
+      uBones: { value: bones }, uLayers: { value: 24 }, uStep: { value: 0 }, uLie: { value: coat.lie }, uCurl: { value: coat.curl }, uShine: { value: coat.shine }, uFine: { value: coat.fine }, uGrizzle: { value: coat.grizzle ?? 0 },
       uSway: { value: new THREE.Vector3() }, uSun: { value: sun }, uStrands: { value: strandTexture() },
     },
   });

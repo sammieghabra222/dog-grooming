@@ -2,8 +2,8 @@ import '@fontsource/baloo-2/latin-500.css';
 import '@fontsource/baloo-2/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
-import { golden } from './dogs/golden.ts';
-import goldenMesh from './assets/golden.bin?url';
+import { dogs } from './dogs/index.ts';
+import type { Breed } from './dogs/types.ts';
 import { Dog } from './dog.ts';
 import { Bits, buildBrush, buildRoom } from './stage.ts';
 import { LEVELS, Quality } from './quality.ts';
@@ -11,13 +11,15 @@ import { LEVELS, Quality } from './quality.ts';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const view = $<HTMLCanvasElement>('view'), phone = matchMedia('(pointer: coarse)').matches;
 
+const hasCoat = (b: Breed) => b.knots.length > 0;
+
 function start(renderer: THREE.WebGLRenderer, dog: Dog, sun: THREE.Vector3) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 40);
   scene.background = new THREE.Color('#2b8f9c');
   const key = new THREE.DirectionalLight('#fff1dc', 2.3); key.position.copy(sun).multiplyScalar(5);
   scene.add(new THREE.HemisphereLight('#eaf8ff', '#d49a86', 1.7), key);
-  const table = buildRoom(scene), brush = buildBrush(), bits = new Bits(scene), quality = new Quality(phone);
-  scene.add(dog.group, brush);
+  const { table, setShadow } = buildRoom(scene), brush = buildBrush(), bits = new Bits(scene), quality = new Quality(phone);
+  scene.add(brush);
   brush.visible = false;
 
   // Camera and turning
@@ -33,10 +35,11 @@ function start(renderer: THREE.WebGLRenderer, dog: Dog, sun: THREE.Vector3) {
   };
   new ResizeObserver(resize).observe(view); resize();
   const aim = () => {
-    const d = stageScale / zoom;
+    // Small dogs bring the camera closer, but still look small on the table.
+    const d = stageScale / zoom * dog.breed.scale;
     // Zooming in moves up towards the face.
-    const focus = 0.8 + Math.max(0, zoom - 1) * 0.8;
-    camera.position.set(0, focus + 0.18 + Math.sin(lift) * d, Math.cos(lift) * d); camera.lookAt(0, focus, 0); camera.updateMatrixWorld();
+    const size = dog.breed.scale, face = dog.breed.eye[1], focus = Math.min(face, face * 0.475 + (zoom - 1) * 0.8) * size;
+    camera.position.set(0, focus + 0.18 * size + Math.sin(lift) * d, Math.cos(lift) * d); camera.lookAt(0, focus, 0); camera.updateMatrixWorld();
     dog.group.rotation.y = table.rotation.y = turn;
   };
   aim();
@@ -83,15 +86,43 @@ function start(renderer: THREE.WebGLRenderer, dog: Dog, sun: THREE.Vector3) {
 
   // Words on screen
   const hint = $('hint'), pips = $('pips'), status = $('status'), again = $('again'), speed = $('speed');
-  pips.innerHTML = '<i></i>'.repeat(dog.coat.knots);
   const show = () => {
-    const left = dog.coat.left;
+    const left = dog.coat.left, { breed } = dog;
+    if (pips.childElementCount !== dog.coat.knots) pips.innerHTML = '<i></i>'.repeat(dog.coat.knots);
     [...pips.children].forEach((p, i) => p.classList.toggle('done', i < dog.coat.knots - left));
-    status.textContent = left ? `${left} ${left === 1 ? 'knot' : 'knots'} to brush out` : 'All brushed and beautiful!';
-    again.hidden = left > 0;
+    status.textContent = !hasCoat(breed) ? 'No fur to brush, just soft skin to stroke' : left ? `${left} ${breed.mess[left === 1 ? 0 : 1]} to brush out` : 'All brushed and beautiful!';
+    again.hidden = left > 0 || !hasCoat(breed);
   };
   again.onclick = () => { dog.coat.reset(); dog.paint(); dog.joy = 0.25; show(); };
-  show();
+
+  // Choosing a dog
+  const ready = new Map([[dog.breed.id, dog]]), list = $('list'), panel = $<HTMLDialogElement>('dogs');
+  const place = () => {
+    scene.add(dog.group); setShadow(dog.breed.feet, dog.breed.scale); brush.scale.setScalar(0.35 + dog.breed.scale * 0.65);
+    $('pet').textContent = dog.breed.pet; $('breed').textContent = dog.breed.name;
+    hint.textContent = `Drag on ${dog.breed.pet} ${hasCoat(dog.breed) ? 'to brush' : 'for a gentle rub'}. Drag beside ${dog.breed.pet} to turn.`;
+    turn = 0.55; turnGoal = null; turnSpeed = 0; zoom = 1; over = last = null; mode = 'idle'; pointers.clear();
+    for (const b of list.children) b.setAttribute('aria-current', String((b as HTMLElement).dataset.id === dog.breed.id));
+    resize(); show();
+  };
+  let wanted = dog.breed.id;
+  const choose = async (breed: Breed) => {
+    wanted = breed.id; panel.close();
+    try {
+      let next = ready.get(breed.id);
+      if (!next) { $('breed').textContent = `${breed.pet} is on the way in`; next = await Dog.load(breed, sun); ready.set(breed.id, next); }
+      if (wanted !== breed.id || next === dog) return;
+      scene.remove(dog.group); dog = next; place();
+    } catch (e) { console.error(e); if (wanted === breed.id) { wanted = dog.breed.id; $('breed').textContent = `${breed.pet} could not get here. Check your connection and try again.`; } }
+  };
+  for (const b of dogs) {
+    const el = document.createElement('button'), name = document.createElement('b'), kind = document.createElement('span');
+    name.textContent = b.pet; kind.textContent = b.name; el.dataset.id = b.id; el.append(name, kind); el.onclick = () => choose(b); list.append(el);
+  }
+  $('pick').onclick = () => panel.showModal();
+  $('close').onclick = () => panel.close();
+  panel.addEventListener('click', e => { if (e.target === panel) panel.close(); });
+  place();
 
   const toWorld = new THREE.Quaternion(), push = new THREE.Vector3(), axisX = new THREE.Vector3(), axisY = new THREE.Vector3(), axisZ = new THREE.Vector3(), basis = new THREE.Matrix4(), goalQ = new THREE.Quaternion();
   let before = performance.now(), fluff = 0, paintIn = 0;
@@ -113,7 +144,7 @@ function start(renderer: THREE.WebGLRenderer, dog: Dog, sun: THREE.Vector3) {
       axisY.copy(over.normal).applyQuaternion(toWorld);
       axisX.set(0.75, -0.65, 0.35).addScaledVector(axisY, -axisX.dot(axisY)).normalize(); axisZ.crossVectors(axisX, axisY).normalize();
       goalQ.setFromRotationMatrix(basis.makeBasis(axisX, axisY, axisZ));
-      const pressed = mode === 'brush', goal = at.clone().addScaledVector(axisY, pressed ? 0.02 : 0.1);
+      const pressed = mode === 'brush', goal = at.clone().addScaledVector(axisY, (pressed ? 0.02 : 0.1) * dog.breed.scale);
       if (!brush.visible) { brush.position.copy(goal); brush.quaternion.copy(goalQ); brush.visible = true; }
       brush.position.lerp(goal, 1 - Math.exp(-30 * dt)); brush.quaternion.slerp(goalQ, 1 - Math.exp(-14 * dt));
       dog.look = at;
@@ -126,7 +157,7 @@ function start(renderer: THREE.WebGLRenderer, dog: Dog, sun: THREE.Vector3) {
             const steps = Math.min(8, Math.ceil(travel / 0.09)), dir = d.clone().normalize().toArray(), done: number[] = [];
             let removed = 0;
             for (let i = 1; i <= steps && travel < 1.2; i++) {
-              const r = dog.coat.brush(dog.shape, last.clone().addScaledVector(d, i / steps).toArray(), dir, travel / steps, 0.21);
+              const r = dog.coat.brush(dog.shape, last.clone().addScaledVector(d, i / steps).toArray(), dir, travel / steps, dog.reach);
               removed += r.removed; done.push(...r.done);
             }
             fluff += removed * 0.09 + travel * 0.5;
@@ -158,7 +189,7 @@ function start(renderer: THREE.WebGLRenderer, dog: Dog, sun: THREE.Vector3) {
     speed.textContent = `${quality.fps} frames a second, ${dog.layers} fur layers`;
   };
   renderer.setAnimationLoop(frame);
-  if (import.meta.env.DEV) Object.assign(window, { game: { renderer, dog, step, quality, resize, frame, face: (t: number, l = 0.16, z = 1) => { turn = t; lift = l; zoom = z; turnGoal = null; } } });
+  if (import.meta.env.DEV) Object.assign(window, { game: { renderer, choose, dogs, get dog() { return dog; }, step, quality, resize, frame, face: (t: number, l = 0.16, z = 1) => { turn = t; lift = l; zoom = z; turnGoal = null; } } });
 }
 
 try {
@@ -167,7 +198,7 @@ try {
   if (!context) throw new Error('WebGL 2 is not available');
   const renderer = new THREE.WebGLRenderer({ canvas: view, context });
   const sun = new THREE.Vector3(0.55, 0.75, 0.75).normalize();
-  const dog = await Dog.load(golden, goldenMesh, sun);
+  const dog = await Dog.load(dogs[0], sun);
   start(renderer, dog, sun);
   document.body.classList.add('ready');
 } catch (e) {
