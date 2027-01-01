@@ -3,7 +3,9 @@ import { expand, fieldOf, flip, frontOf } from './field.ts';
 
 /** The measurements that set one breed apart. Everything else is shared dog anatomy. */
 export interface Plan {
-  id: string; name: string; pet: string; scale: number;
+  id: string; name: string; pet: string;
+  /** A typical adult: inches at the shoulder, and pounds. */
+  height: number; weight: number;
   coat: Coat; mess?: [string, string];
   /** Ground to the bottom of the chest. */
   legs: number;
@@ -56,6 +58,9 @@ const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export function legs(arm: Vec3, paw: Vec3, thigh: Vec3, hock: Vec3) {
   return { armL: arm, armR: flip(arm), pawL: paw, pawR: flip(paw), thighL: thigh, thighR: flip(thigh), hockL: hock, hockR: flip(hock) };
 }
+
+/** World units per inch: the Golden Retriever's model is 1.25 high at the shoulder, and a real one is 23 inches. */
+const INCH = 1.25 / 23;
 
 export function dog(p: Plan): Breed {
   const { legs: L, depth: D, width: W, front: F, back: B, fur, color } = p, top = L + D, tuck = p.tuck ?? 0.05, k = p.bone ?? 1, w = p.paw ?? 1, X = p.stance ?? W * 0.72;
@@ -149,7 +154,7 @@ export function dog(p: Plan): Breed {
     ...(p.coveredBack ? [] : [{ at: [0, top, (F + B) / 2 - 0.1] as Vec3, radius: 0.17 }]),
   ];
   return {
-    id: p.id, name: p.name, pet: p.pet, scale: p.scale, cell: 0.0235, coat: p.coat, mess: p.mess ?? ['knot', 'knots'],
+    id: p.id, name: p.name, pet: p.pet, height: p.height, weight: p.weight, scale: p.height * INCH / top, cell: 0.0235, coat: p.coat, mess: p.mess ?? ['knot', 'knots'],
     bones: {
       root: [0, 0, 0], hips: [0, top - D * 0.5, B + 0.35], chest: [0, top - D * 0.5, F - 0.55], head: [0, mid[1] - 0.05, mid[2]], jaw: on(0, lip + 0.02, mz - 0.1),
       earL: base, earR: [-base[0], base[1], base[2]], tail1: t0, tail2: t1, tail3: t2,

@@ -93,3 +93,11 @@ test('every dog has care steps, and every day has five different dogs', () => {
     }
   }
 });
+test('every dog is scaled to its real height at the shoulder', () => {
+  for (const d of dogs) {
+    const back = d.knots.find(k => k.at[0] === 0 && Math.abs(k.at[2]) < 0.35)?.at[1];
+    if (back) assert.ok(Math.abs(back * d.scale / d.height - 1.25 / 23) < 0.001, d.name);
+  }
+  const size = (id: string) => dogs.find(d => d.id === id)!.scale;
+  assert.ok(size('rottweiler') > size('shiba') * 1.5);
+});
