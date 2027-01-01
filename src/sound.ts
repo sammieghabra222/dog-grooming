@@ -40,6 +40,14 @@ export function growl(size: number) {
   if (!ctx) return; const t = ctx.currentTime, p = 62 / size;
   for (let i = 0; i < 22; i++) tone('sawtooth', p * (1 + Math.random() * 0.2), p * 0.85, t + i * 0.045, 0.06, 0.5, 0.008, 330);
 }
+export function howl(size: number) {
+  if (!ctx) return; const t = ctx.currentTime + 0.35, p = 330 / size ** 0.8;
+  for (const [type, k, peak] of [['triangle', 1, 0.5], ['sine', 2, 0.16], ['sawtooth', 1, 0.05]] as const) { tone(type, p * 0.62 * k, p * k, t, 0.55, peak, 0.12); tone(type, p * 1.06 * k, p * 0.94 * k, t + 0.4, 1.3, peak, 0.2); tone(type, p * 0.95 * k, p * 0.6 * k, t + 1.45, 0.6, peak * 0.8, 0.1); }
+}
+export function yawn(size: number) { if (ctx) { const t = ctx.currentTime + 0.35, p = 620 / size; tone('triangle', p, p * 1.5, t, 0.5, 0.12, 0.2); tone('triangle', p * 1.5, p * 0.5, t + 0.4, 0.7, 0.14, 0.1); hiss(t, 1.1, 0.05, 1100); } }
+export function sneeze(size: number) { if (ctx) { const t = ctx.currentTime + 0.56; hiss(t, 0.24, 0.8, 2100 / size ** 0.5); tone('sawtooth', 420 / size, 180 / size, t, 0.13, 0.2, 0.01, 900); } }
+export function sniff() { if (ctx) for (let i = 0; i < 5; i++) hiss(ctx.currentTime + 0.15 + i * 0.24, 0.1, 0.16, 2700); }
+export function tap(times: number, gap: number, start = 0) { if (ctx) for (let i = 0; i < times; i++) hiss(ctx.currentTime + start + i * gap, 0.035, 0.28, 420); }
 export function snap(size: number) { bark(size); if (ctx) hiss(ctx.currentTime + 0.1, 0.05, 0.9, 2600); }
 export function chime(steps = [523, 659, 784]) { if (ctx) steps.forEach((f, i) => tone('sine', f, f, ctx!.currentTime + i * 0.09, 0.45, 0.28)); }
 export function bell() { chime([1568, 2093]); }

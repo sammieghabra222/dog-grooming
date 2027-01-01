@@ -3,6 +3,8 @@ export type Vec3 = [number, number, number];
 
 export const BONES = [
   'root', 'hips', 'chest', 'head', 'jaw', 'earL', 'earR', 'tail1', 'tail2', 'tail3',
+  // Each leg bends at the top, and again at the wrist or hock.
+  'armL', 'armR', 'pawL', 'pawR', 'thighL', 'thighR', 'hockL', 'hockR',
 ] as const;
 export type BoneName = (typeof BONES)[number];
 

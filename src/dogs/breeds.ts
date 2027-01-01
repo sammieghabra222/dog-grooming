@@ -1,4 +1,6 @@
 import { dog } from './anatomy.ts';
+import type { Plan } from './anatomy.ts';
+import type { Spot } from './types.ts';
 
 // Each dog below was shaped by comparing it with photos of adults of the breed.
 
@@ -166,5 +168,166 @@ export const xolo = dog({
     { at: [0, o.top - 0.25, o.front], radius: [0.14, 0.22, 0.16], color: '#b49c99', amount: 0.6 },
     // A little mohawk
     { at: o.on(0, 0.19, 0.0), radius: [0.045, 0.1, 0.17], edge: 0.6, length: 0.1, color: '#2e2528', flow: [0, 1, -0.4] },
+  ],
+});
+
+export const collie = dog({
+  id: 'collie', name: 'Border Collie', pet: 'Pepper', scale: 0.9,
+  coat: { lie: 1, curl: 0.05, shine: 0.55, fine: 1 },
+  legs: 0.6, depth: 0.5, width: 0.235, front: 0.68, back: -0.76, bone: 0.95,
+  head: { at: [0, 1.5, 0.64], size: 0.98, skull: [0.95, 0.95, 1], muzzle: 0.23, thick: 0.78, lips: 0.8, cheeks: 0.95, eye: 0.054, eyeX: 0.112 },
+  ears: { kind: 'fold', at: [0.15, 0.1, -0.05], length: 0.27, width: 0.1, tilt: 0.42 },
+  tail: { at: [0.13, 0.06], path: [[0, -0.12, -0.19], [0, -0.13, -0.16], [0, 0.03, -0.2]], thick: 0.065 },
+  fur: { body: 0.11, under: 1.5, rump: 0.13, chest: 0.2, neck: 0.18, head: 0.028, muzzle: 0.01, leg: 0.05, foot: 0.024, ear: 0.05, tail: [0.15, 0.2, 0.2] },
+  color: { body: '#26252a', chest: '#f5f3f0', neck: '#f3f1ee', head: '#232227', muzzle: '#f5f3f0', leg: '#f3f1ee', foot: '#f5f3f0', ear: '#1f1e23', tail: ['#26252a', '#2a292e', '#f3f1ee'], lid: '#201f24', iris: '#6b3a17' },
+  spots: o => [
+    { at: [0.17, 0.62, o.back + 0.16], radius: [0.2, 0.3, 0.3], edge: 0.4, color: '#26252a', mirror: true },
+    { at: [0.185, 0.56, o.back + 0.02], radius: 0.16, fur: 2.4, mirror: true },
+    { at: [0.17, 0.5, o.frontZ - 0.12], radius: 0.14, fur: 2.2, mirror: true },
+    { at: [0, o.top - 0.14, o.front], radius: [0.26, 0.5, 0.26], edge: 0.3, color: '#f5f3f0' },
+    { at: o.on(0, 0.08, 0.26), radius: [0.045, 0.26, 0.22], edge: 0.35, color: '#f5f3f0' },
+    { at: o.on(0, -0.26, 0.02), radius: [0.26, 0.11, 0.24], edge: 0.4, color: '#f5f3f0' },
+  ],
+});
+
+// Loose dark patches scattered over a pale coat. The same seed always gives the same dog.
+const merle = (o: { top: number; front: number; back: number; width: number }): Spot[] => {
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  return Array.from({ length: 34 }, (_, i) => {
+    const side = i % 2 ? 1 : -1, r = 0.05 + rnd() * 0.075, x = side * (0.06 + rnd() * o.width);
+    return { at: [x, o.top + 0.03 - Math.abs(x) * 0.5 - rnd() * 0.26, o.back + 0.06 + rnd() * (o.front - o.back - 0.34)], radius: [r * 1.4, r, r * (1 + rnd() * 0.8)], edge: 0.35, color: rnd() < 0.7 ? '#2a2c33' : '#565c68' } as Spot;
+  });
+};
+
+export const aussie = dog({
+  id: 'aussie', name: 'Australian Shepherd', pet: 'Bandit', scale: 0.92,
+  coat: { lie: 0.95, curl: 0.1, shine: 0.9, fine: 1, grizzle: 0.25 },
+  legs: 0.57, depth: 0.53, width: 0.25, front: 0.68, back: -0.74, bone: 1.02,
+  head: { at: [0, 1.49, 0.64], size: 1, skull: [1, 1, 1], muzzle: 0.21, thick: 0.84, lips: 0.85, eye: 0.054, eyeX: 0.112 },
+  ears: { kind: 'drop', at: [0.2, 0.09, -0.02], length: 0.25, width: 0.115 },
+  tail: { at: [0.12, 0.06], path: [[0, 0.0, -0.05], [0, -0.01, -0.03], [0, -0.01, -0.02]], thick: 0.075 },
+  fur: { body: 0.12, under: 1.5, rump: 0.17, chest: 0.21, neck: 0.19, head: 0.032, muzzle: 0.012, leg: 0.05, foot: 0.024, ear: 0.05, tail: [0.15, 0.15, 0.15] },
+  color: { body: '#9aa0ab', chest: '#f5f2ee', neck: '#f2efeb', head: '#3a3c44', muzzle: '#f5f2ee', leg: '#b4713a', foot: '#f5f2ee', ear: '#2b2c33', tail: ['#4a4e58', '#4a4e58', '#4a4e58'], lid: '#2b2b31', iris: '#6fb7e6' },
+  spots: o => [
+    ...merle(o),
+    { at: [0, o.top - 0.16, o.front + 0.02], radius: [0.27, 0.46, 0.27], edge: 0.35, color: '#f5f2ee' },
+    { at: [0.19, 0.5, o.back + 0.02], radius: 0.17, fur: 2.2, color: '#b4713a', mirror: true },
+    { at: [0.17, 0.48, o.frontZ - 0.12], radius: 0.14, fur: 2, mirror: true },
+    { at: [0.17, 0.16, o.frontZ], radius: [0.2, 0.2, 0.3], edge: 0.35, color: '#f5f2ee', mirror: true },
+    // Copper cheeks and eyebrows around a white blaze
+    { at: o.on(0.17, -0.11, 0.14), radius: [0.13, 0.13, 0.17], edge: 0.5, color: '#b66f35', mirror: true },
+    { at: o.on(0.08, 0.1, 0.24), radius: [0.045, 0.036, 0.1], edge: 0.5, color: '#b66f35', mirror: true },
+    { at: o.on(0, 0.08, 0.26), radius: [0.036, 0.25, 0.22], edge: 0.4, color: '#f5f2ee' },
+    { at: o.on(0, -0.28, 0.04), radius: [0.24, 0.1, 0.24], edge: 0.4, color: '#f5f2ee' },
+  ],
+});
+
+const RUST = '#b5622a';
+export const doberman = dog({
+  id: 'doberman', name: 'Doberman', pet: 'Duke', scale: 1.08, mess: ['patch of loose fur', 'patches of loose fur'],
+  coat: { lie: 1.15, curl: 0, shine: 1.1, fine: 1.3 },
+  legs: 0.74, depth: 0.5, width: 0.215, tuck: 0.11, front: 0.66, back: -0.66, bone: 0.95, stance: 0.165, neck: 0.84,
+  head: { at: [0, 1.72, 0.66], size: 0.95, skull: [0.86, 0.88, 1.04], muzzle: 0.3, thick: 0.78, lips: 0.85, cheeks: 0.82, brow: 0.9, eye: 0.05, eyeX: 0.118 },
+  ears: { kind: 'prick', at: [0.12, 0.11, -0.06], length: 0.36, width: 0.075, tilt: 0.14, inner: '#5a4038' },
+  tail: { at: [0.08, 0.05], path: [[0, 0.1, -0.13], [0, 0.09, -0.11], [0, 0.07, -0.08]], thick: 0.048 },
+  fur: { body: 0.018, chest: 0.018, neck: 0.018, head: 0.012, muzzle: 0.008, leg: 0.014, foot: 0.012, ear: 0.01, tail: [0.016, 0.016, 0.016] },
+  color: { body: '#232126', chest: '#232126', neck: '#232126', head: '#232126', muzzle: '#232126', leg: '#232126', foot: RUST, ear: '#1d1b20', tail: ['#232126', '#232126', '#232126'], lid: '#1d1b20', iris: '#5d3010' },
+  spots: o => [
+    { at: [o.footX, 0.2, o.frontZ + 0.04], radius: [0.15, 0.27, 0.22], edge: 0.25, color: RUST, mirror: true },
+    { at: [o.footX, 0.2, o.backZ + 0.02], radius: [0.15, 0.25, 0.24], edge: 0.25, color: RUST, mirror: true },
+    { at: [0.1, o.belly + 0.17, o.front - 0.03], radius: [0.085, 0.075, 0.14], edge: 0.3, color: RUST, mirror: true },
+    { at: o.on(0.09, -0.15, 0.36), radius: [0.075, 0.085, 0.24], edge: 0.35, color: RUST, mirror: true },
+    { at: o.on(0, -0.25, 0.2), radius: [0.1, 0.08, 0.24], edge: 0.4, color: RUST },
+    { at: o.on(0.08, 0.095, 0.24), radius: [0.03, 0.026, 0.08], edge: 0.4, color: RUST, mirror: true },
+  ],
+});
+
+export const rottweiler = dog({
+  id: 'rottweiler', name: 'Rottweiler', pet: 'Bear', scale: 1.06, mess: ['patch of loose fur', 'patches of loose fur'],
+  coat: { lie: 1.1, curl: 0, shine: 0.9, fine: 1.15 },
+  legs: 0.54, depth: 0.6, width: 0.3, tuck: 0.02, front: 0.72, back: -0.74, bone: 1.22, paw: 1.08, neck: 1.12,
+  head: { at: [0, 1.5, 0.68], size: 1.1, skull: [1.1, 1, 1], muzzle: 0.17, thick: 1.02, lips: 1.15, cheeks: 1.16, brow: 1.1, eye: 0.049, eyeX: 0.108 },
+  ears: { kind: 'drop', at: [0.215, 0.1, -0.02], length: 0.23, width: 0.11 },
+  tail: { at: [0.09, 0.06], path: [[0, 0.07, -0.15], [0, 0.06, -0.14], [0, 0.07, -0.1]], thick: 0.065 },
+  fur: { body: 0.036, chest: 0.04, neck: 0.04, head: 0.02, muzzle: 0.01, leg: 0.026, foot: 0.018, ear: 0.016, tail: [0.035, 0.04, 0.035] },
+  color: { body: '#211f22', chest: '#211f22', neck: '#211f22', head: '#211f22', muzzle: '#242125', leg: '#211f22', foot: '#a9602c', ear: '#1b191c', tail: ['#211f22', '#211f22', '#211f22'], lid: '#1b191c', iris: '#4f2a12' },
+  spots: o => [
+    { at: [o.footX, 0.16, o.frontZ + 0.04], radius: [0.2, 0.24, 0.26], edge: 0.25, color: '#a9602c', mirror: true },
+    { at: [o.footX, 0.16, o.backZ + 0.02], radius: [0.2, 0.22, 0.26], edge: 0.25, color: '#a9602c', mirror: true },
+    { at: [0.13, o.belly + 0.2, o.front - 0.03], radius: [0.11, 0.085, 0.16], edge: 0.3, color: '#a9602c', mirror: true },
+    { at: o.on(0.13, -0.16, 0.26), radius: [0.11, 0.095, 0.2], edge: 0.35, color: '#a9602c', mirror: true },
+    { at: o.on(0, -0.3, 0.14), radius: [0.13, 0.08, 0.24], edge: 0.4, color: '#a9602c' },
+    { at: o.on(0.085, 0.1, 0.24), radius: [0.036, 0.03, 0.08], edge: 0.4, color: '#b56a33', mirror: true },
+  ],
+});
+
+export const shiba = dog({
+  id: 'shiba', name: 'Shiba Inu', pet: 'Kiko', scale: 0.72, coveredBack: true,
+  coat: { lie: 0.8, curl: 0, shine: 0.8, fine: 1.1 },
+  legs: 0.53, depth: 0.52, width: 0.25, tuck: 0.05, front: 0.6, back: -0.64, bone: 1, stance: 0.17,
+  head: { at: [0, 1.42, 0.58], size: 1.06, skull: [1.05, 0.98, 0.98], muzzle: 0.15, thick: 0.78, lips: 0.78, cheeks: 1.18, eye: 0.047, eyeX: 0.11, eyeY: 0.012 },
+  ears: { kind: 'prick', at: [0.14, 0.12, -0.03], length: 0.2, width: 0.09, tilt: 0.24, inner: '#f0d3bb' },
+  tail: { at: [0.06, 0.08], path: [[0, 0.2, -0.05], [0, 0.11, 0.17], [0, -0.1, 0.13]], thick: 0.085 },
+  fur: { body: 0.075, under: 1.2, rump: 0.09, chest: 0.11, neck: 0.12, head: 0.034, muzzle: 0.012, leg: 0.036, foot: 0.02, ear: 0.026, tail: [0.12, 0.15, 0.15] },
+  color: { body: '#cf7d3c', chest: '#f6ead9', neck: '#cf7d3c', head: '#cd7a39', muzzle: '#f4e6d3', leg: '#eccfa9', foot: '#f6ead9', ear: '#c06d30', tail: ['#cf7d3c', '#dc9a5c', '#f2ddc2'], lid: '#a85e2a', iris: '#2f190d' },
+  spots: o => [
+    { at: [0, o.belly, 0], radius: [0.34, 0.24, 0.8], edge: 0.4, color: '#f6ead9' },
+    { at: [0, o.top - 0.2, o.front + 0.02], radius: [0.2, 0.36, 0.22], edge: 0.35, color: '#f6ead9' },
+    // Cream cheeks, brows and muzzle with a red bridge
+    { at: o.on(0.16, -0.13, 0.12), radius: [0.15, 0.12, 0.2], edge: 0.45, color: '#f6ead9', mirror: true },
+    { at: o.on(0, -0.24, 0.08), radius: [0.2, 0.1, 0.26], edge: 0.4, color: '#f6ead9' },
+    { at: o.on(0.075, 0.085, 0.24), radius: [0.04, 0.03, 0.09], edge: 0.5, color: '#f6ead9', mirror: true },
+    { at: o.on(0, -0.02, 0.32), radius: [0.05, 0.07, 0.16], edge: 0.6, color: '#cf8447' },
+  ],
+});
+
+// Wiener dogs: the same long, low body in a smooth red coat and a silky black one.
+const sausage: Pick<Plan, 'legs' | 'depth' | 'width' | 'tuck' | 'front' | 'back' | 'bone' | 'stance' | 'paw' | 'neck' | 'head' | 'ears' | 'tail'> = {
+  legs: 0.2, depth: 0.45, width: 0.225, tuck: 0.04, front: 0.88, back: -1.1, bone: 1, stance: 0.155, paw: 0.95, neck: 0.86,
+  head: { at: [0, 1.05, 0.94], size: 0.97, skull: [0.86, 0.88, 1.02], muzzle: 0.27, thick: 0.72, lips: 0.85, cheeks: 0.85, brow: 0.9, eye: 0.054, eyeX: 0.118 },
+  ears: { kind: 'drop', at: [0.19, 0.05, -0.03], length: 0.42, width: 0.135 },
+  tail: { at: [0.1, 0.06], path: [[0, 0.02, -0.18], [0, 0.04, -0.17], [0, 0.07, -0.14]], thick: 0.052 },
+};
+export const dachshund = dog({
+  ...sausage, id: 'dachshund', name: 'Dachshund', pet: 'Frankie', scale: 0.66, mess: ['patch of loose fur', 'patches of loose fur'],
+  coat: { lie: 1.15, curl: 0, shine: 1.5, fine: 1.25 },
+  fur: { body: 0.022, chest: 0.024, neck: 0.022, head: 0.014, muzzle: 0.009, leg: 0.018, foot: 0.014, ear: 0.014, tail: [0.02, 0.02, 0.02] },
+  color: { body: '#a4532a', chest: '#b3622f', neck: '#a4532a', head: '#a4532a', muzzle: '#a85a2f', leg: '#b0602f', foot: '#b46634', ear: '#85401f', tail: ['#9c4d26', '#934722', '#85401f'], lid: '#85401f', iris: '#4a2410' },
+  spots: o => [
+    { at: [0, o.top, -0.1], radius: [0.3, 0.2, 1], color: '#8a4220', amount: 0.5 },
+    { at: [0, o.belly, 0], radius: [0.3, 0.2, 0.9], color: '#c47c49', amount: 0.6 },
+  ],
+});
+const TAN = '#b8692f';
+export const longhair = dog({
+  ...sausage, id: 'longhair', name: 'Long-haired Dachshund', pet: 'Olive', scale: 0.66,
+  coat: { lie: 1.1, curl: 0.08, shine: 1, fine: 1.05 },
+  fur: { body: 0.06, under: 2.4, rump: 0.075, chest: 0.13, neck: 0.09, head: 0.018, muzzle: 0.009, leg: 0.045, foot: 0.022, ear: 0.13, tail: [0.11, 0.17, 0.18] },
+  color: { body: '#272328', chest: '#272328', neck: '#272328', head: '#272328', muzzle: '#272328', leg: TAN, foot: TAN, ear: '#211d22', tail: ['#272328', '#2b272c', '#332d31'], lid: '#1d1a1e', iris: '#4f2a12' },
+  spots: o => [
+    { at: [0.11, o.belly + 0.16, o.front - 0.03], radius: [0.09, 0.08, 0.16], edge: 0.3, color: TAN, mirror: true },
+    { at: o.on(0.09, -0.15, 0.36), radius: [0.08, 0.08, 0.24], edge: 0.35, color: TAN, mirror: true },
+    { at: o.on(0, -0.25, 0.2), radius: [0.1, 0.08, 0.24], edge: 0.4, color: TAN },
+    { at: o.on(0.08, 0.095, 0.24), radius: [0.032, 0.028, 0.08], edge: 0.4, color: TAN, mirror: true },
+  ],
+});
+
+export const shepherd = dog({
+  id: 'shepherd', name: 'German Shepherd', pet: 'Ranger', scale: 1.04,
+  coat: { lie: 1, curl: 0, shine: 0.7, fine: 1.05, grizzle: 0.35 },
+  legs: 0.62, depth: 0.55, width: 0.25, front: 0.72, back: -0.82, bone: 1.05,
+  head: { at: [0, 1.6, 0.7], size: 1, skull: [0.95, 0.94, 1.03], muzzle: 0.27, thick: 0.82, lips: 0.85, cheeks: 0.98, eye: 0.051, eyeX: 0.116 },
+  ears: { kind: 'prick', at: [0.135, 0.11, -0.05], length: 0.33, width: 0.115, tilt: 0.18, inner: '#d9b08c' },
+  tail: { at: [0.14, 0.06], path: [[0, -0.15, -0.14], [0, -0.17, -0.09], [0, -0.1, -0.13]], thick: 0.075 },
+  fur: { body: 0.075, under: 1.3, rump: 0.095, chest: 0.11, neck: 0.12, head: 0.026, muzzle: 0.01, leg: 0.036, foot: 0.02, ear: 0.022, tail: [0.11, 0.15, 0.14] },
+  color: { body: '#b87b42', chest: '#c48d55', neck: '#a97040', head: '#a8703c', muzzle: '#2c2624', leg: '#c08850', foot: '#c6925c', ear: '#3a2f2a', tail: ['#332b28', '#8a6038', '#2c2624'], lid: '#4a3426', iris: '#5a2f12' },
+  spots: o => [
+    { at: [0, o.top + 0.04, -0.12], radius: [0.44, 0.42, 0.74], edge: 0.2, color: '#2a2524' },
+    { at: [0, o.top + 0.08, 0.5], radius: [0.24, 0.34, 0.24], edge: 0.5, color: '#2f2927' },
+    { at: o.on(0, 0.12, 0.08), radius: [0.11, 0.14, 0.24], edge: 0.7, color: '#4b382b' },
+    { at: o.on(0, -0.06, 0.34), radius: [0.16, 0.17, 0.24], edge: 0.4, color: '#2c2624' },
+    { at: o.on(0.17, -0.14, 0.04), radius: [0.13, 0.13, 0.18], edge: 0.6, color: '#c08850', mirror: true },
+    { at: [0.185, 0.58, o.back + 0.04], radius: 0.16, fur: 1.8, color: '#cf9f6c', mirror: true },
   ],
 });

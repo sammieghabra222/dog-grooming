@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Groom, HURT_TIME, TEMPERS, score } from '../src/game/rules.ts';
+import { GRACE, Groom, HURT_TIME, TEMPERS, WARNING, score } from '../src/game/rules.ts';
 import type { Event, Step, Temper } from '../src/game/rules.ts';
 import { CARE, DOGS_A_DAY, dayOf } from '../src/game/visits.ts';
 import { dogs } from '../src/dogs/index.ts';
@@ -45,6 +45,25 @@ test('a bite slows your hands, then wears off', () => {
   g.tick(HURT_TIME);
   assert.ok(g.speed === 1 && g.area === 1);
 });
+const handle = (g: Groom, until: () => boolean, most = 60) => { for (let t = 0; t < most && !until(); t += 0.05) { g.touch(0.05); g.tick(0.05); } };
+test('a grumpy dog growls during normal careful work, and bites hands that stay', () => {
+  const { g, kinds } = start('grumpy');
+  handle(g, () => g.warning > 0);
+  assert.ok(g.warning > 0 && !g.mistakes.size, 'no mistake was needed');
+  const mood = g.mood; handle(g, () => g.bites > 0, GRACE + 0.2);
+  assert.equal(g.bites, 1); assert.ok(g.mood < mood && g.hurt > 0);
+  assert.deepEqual(kinds().filter(k => k !== 'mood'), ['growl', 'bite']);
+});
+test('letting go in time, or a treat, ends the growl without a bite', () => {
+  const a = start('grumpy').g; handle(a, () => a.warning > 0);
+  a.touch(GRACE * 0.5); a.tick(WARNING); a.touch(0.1);
+  assert.equal(a.warning, 0); assert.equal(a.bites, 0);
+  const b = start('grumpy').g; handle(b, () => b.warning > 0); b.treat(); b.tick(1.5); b.touch(0.1);
+  assert.equal(b.bites, 0);
+});
+test('other dogs put up with handling', () => {
+  for (const t of ['easygoing', 'nervous'] as const) { const { g, kinds } = start(t); handle(g, () => false); assert.ok(!kinds().includes('growl')); }
+});
 test('treats calm a dog, and run out', () => {
   const { g } = start('grumpy'); blunder(g, 1);
   const before = g.mood; assert.ok(g.treat()); assert.ok(g.mood > before);
@@ -66,7 +85,7 @@ test('a perfect groom scores 100 and doing nothing scores little', () => {
 test('every dog has care steps, and every day has five different dogs', () => {
   for (const d of dogs) assert.ok(CARE[d.id].steps.length);
   for (let day = 1; day < 30; day++) {
-    const v = dayOf(day); assert.equal(new Set(v.map(x => x.dog)).size, DOGS_A_DAY);
+    const v = dayOf(day); assert.equal(v.some(x => x.temper === 'grumpy'), day > 1, 'a grumpy dog comes every day after the first'); assert.equal(new Set(v.map(x => x.dog)).size, DOGS_A_DAY);
     for (const x of v) {
       assert.ok(x.steps.length && x.time > 0 && dogs.some(d => d.id === x.dog) && x.temper in TEMPERS);
       assert.equal(x.steps.includes('wash'), x.steps.includes('dry'));

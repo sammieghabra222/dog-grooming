@@ -32,7 +32,7 @@ function distance(b: Blob): Dist {
 export function expand(blobs: Blob[]): Part[] {
   return blobs.flatMap(b => {
     const all = [b];
-    if (b.mirror) all.push({ ...b, a: flip(b.a), b: b.b && flip(b.b), rot: b.rot && [b.rot[0], -b.rot[1], -b.rot[2]], flow: b.flow === 'face' ? b.flow : flip(b.flow) });
+    if (b.mirror) all.push({ ...b, bone: b.bone.replace(/L$/, 'R') as Blob['bone'], a: flip(b.a), b: b.b && flip(b.b), rot: b.rot && [b.rot[0], -b.rot[1], -b.rot[2]], flow: b.flow === 'face' ? b.flow : flip(b.flow) });
     return all.map(p => ({ ...p, dist: distance(p) }));
   });
 }

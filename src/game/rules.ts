@@ -14,18 +14,22 @@ export const ALL_STEPS = Object.keys(STEPS) as Step[];
 export const TEMPERS = {
   easygoing: { name: 'Easygoing', note: 'Barks when annoyed, but never bites.', start: 78, touchy: 0.8 },
   nervous: { name: 'Nervous', note: 'Gets upset quickly. Be gentle.', start: 64, touchy: 1.35 },
-  grumpy: { name: 'Grumpy', note: 'May bite. Stop when you hear a growl.', start: 58, touchy: 1.15 },
+  grumpy: { name: 'Grumpy', note: 'Bites! Let go the moment you hear a growl.', start: 58, touchy: 1.15 },
 } as const;
 export type Temper = keyof typeof TEMPERS;
 export type Mood = 'happy' | 'uneasy' | 'upset' | 'snapping';
 
 export interface Visit { dog: string; temper: Temper; steps: Step[]; time: number }
-export type Event = { kind: 'bark' | 'growl' | 'bite'; text: string } | { kind: 'step'; step: Step } | { kind: 'mood'; mood: Mood } | { kind: 'time' };
+export type Event = { kind: 'bark' | 'growl' | 'bite'; text: string } | { kind: 'step'; step: Step } | { kind: 'mood'; mood: Mood } | { kind: 'time' | 'calm' };
 
 /** How much of a step is finished (0 to 1), and the share that counts as done. */
 export const DONE: Record<Step, number> = { brush: 1, wash: 0.8, rinse: 0.9, dry: 0.86, trim: 0.86, nails: 1, cream: 0.8 };
 export const HURT_TIME = 10;
 export const TREATS = 3;
+/** A growl lasts this long. Hands still on the dog after the first moment get bitten. */
+export const WARNING = 2.8, GRACE = 1;
+/** Seconds of handling a grumpy dog puts up with between growls. */
+const PATIENCE = [11, 19] as const;
 
 export class Groom {
   readonly visit: Visit;
@@ -39,10 +43,14 @@ export class Groom {
   wrongTools = 0;
   over = false;
   private quiet = 0; private chewing = 0; private level: Mood;
+  /** Seconds left of the current growl, or 0. */
+  warning = 0;
+  private patience: number;
   private readonly tell: (e: Event) => void;
+  private readonly random: () => number;
 
-  constructor(visit: Visit, tell: (e: Event) => void) {
-    this.visit = visit; this.tell = tell; this.mood = TEMPERS[visit.temper].start; this.left = visit.time; this.level = this.state;
+  constructor(visit: Visit, tell: (e: Event) => void, random = Math.random) {
+    this.visit = visit; this.tell = tell; this.random = random; this.patience = this.wait() * 0.7; this.mood = TEMPERS[visit.temper].start; this.left = visit.time; this.level = this.state;
   }
 
   get state(): Mood { return this.mood > 62 ? 'happy' : this.mood > 38 ? 'uneasy' : this.mood > 18 ? 'upset' : 'snapping'; }
@@ -56,6 +64,7 @@ export class Groom {
     if (this.over) return;
     this.left = Math.max(0, this.left - dt); this.hurt = Math.max(0, this.hurt - dt);
     this.quiet = Math.max(0, this.quiet - dt); this.chewing = Math.max(0, this.chewing - dt);
+    if (this.warning > 0 && (this.warning -= dt) <= 0) this.calm();
     // Left in peace, a dog slowly settles.
     if (this.mood < 55) this.feel(dt * 0.9);
     if (!this.left) { this.over = true; this.tell({ kind: 'time' }); }
@@ -74,6 +83,28 @@ export class Groom {
     return false;
   }
 
+  private wait() { return PATIENCE[0] + this.random() * (PATIENCE[1] - PATIENCE[0]); }
+  private growl() {
+    this.warning = WARNING; this.tell({ kind: 'growl', text: 'Grrr! Let go!' });
+  }
+  private calm() { this.warning = 0; this.patience = this.wait(); this.feel(8); this.tell({ kind: 'calm' }); }
+  private bite() {
+    this.warning = 0; this.patience = this.wait(); this.quiet = 1.3;
+    this.bites++; this.hurt = HURT_TIME; this.mood = Math.min(30, this.mood); this.level = this.state;
+    this.tell({ kind: 'bite', text: `Ouch, a bite! Your hands are slower for ${HURT_TIME} seconds.` });
+  }
+
+  /** Call while a tool is on the dog. Grumpy dogs growl now and then, and bite hands that stay. Returns false on a bite. */
+  touch(dt: number): boolean {
+    if (this.over || this.visit.temper !== 'grumpy') return !this.over;
+    if (this.warning > 0) {
+      if (this.warning > WARNING - GRACE) return true;
+      this.bite(); return false;
+    }
+    if (this.hurt <= 0 && (this.patience -= dt * (this.mood < 38 ? 1.7 : 1)) <= 0) this.growl();
+    return true;
+  }
+
   /** Good work feels nice. */
   soothe(amount: number) { this.feel(amount); }
 
@@ -81,20 +112,17 @@ export class Groom {
     if (this.over || this.quiet > 0) return;
     this.quiet = 1.3;
     this.mistakes.set(why, (this.mistakes.get(why) ?? 0) + 1);
-    if (this.state === 'snapping' && this.visit.temper === 'grumpy') {
-      this.bites++; this.hurt = HURT_TIME; this.mood = 30; this.level = 'upset';
-      this.tell({ kind: 'bite', text: `Ouch, a nip! Your hands are slower for ${HURT_TIME} seconds.` });
-      return;
-    }
+    const grumpy = this.visit.temper === 'grumpy';
+    if (grumpy && (this.warning > 0 || this.state === 'snapping')) return this.bite();
     this.feel(-upset * TEMPERS[this.visit.temper].touchy);
-    this.tell(this.state === 'snapping' && this.visit.temper === 'grumpy'
-      ? { kind: 'growl', text: 'A growl! Stop and give a treat, or the next mistake is a bite.' }
-      : { kind: 'bark', text });
+    this.tell({ kind: 'bark', text });
+    if (grumpy && this.mood <= 38) this.growl();
   }
 
   treat() {
     if (this.over || !this.treats || this.chewing > 0) return false;
     this.treats--; this.chewing = 2; this.feel(24);
+    if (this.warning > 0) this.calm();
     return true;
   }
 

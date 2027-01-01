@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Dog grooming shop</title>
-<meta name="claude:search" content="A 3D browser game about running a dog grooming shop. Dogs of ten breeds, from a Yorkshire Terrier to a Siberian Husky, arrive with care cards. The player brushes, shampoos, rinses, dries, trims and clips nails against the clock while keeping each dog calm, because upset dogs bark and grumpy ones may nip. Works by touch or mouse. Also: pet salon game, dog brushing, furry 3D dog.">
+<meta name="claude:search" content="A 3D browser game about running a dog grooming shop. Eighteen dogs, from a Dachshund to a Rottweiler, arrive with care cards. The player brushes, shampoos, rinses, dries, trims and clips nails against the clock while keeping each dog calm, because upset dogs bark and grumpy ones may nip. Works by touch or mouse. Also: pet salon game, dog brushing, furry 3D dog.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 </head>
 <body>
@@ -13,6 +13,8 @@
 <ol id="steps" aria-label="Care card"></ol>
 <div id="corner"><span id="clock" role="timer"></span><button id="bell">Done</button><button id="pick">Choose a dog</button><button id="leave">Leave</button><button id="sound" aria-pressed="false">Sound on</button></div>
 <p id="say" role="status"></p>
+<div id="warn" hidden><b>Grrr! Let go!</b><i></i></div>
+<div id="flash"></div>
 <div id="bite" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="10" width="28" height="12" rx="6" fill="#f4c08f"/><rect x="11" y="10" width="10" height="12" fill="#fbe3c8"/></svg><span id="bite-text"></span></div>
 <div id="bottom">
 <p id="hint"></p>

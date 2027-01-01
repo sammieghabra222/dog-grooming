@@ -11,6 +11,14 @@ export const CARE: Record<string, { steps: Step[]; why: string }> = {
   pomeranian: { steps: ['brush', 'wash', 'rinse', 'dry'], why: 'Fluffy double coat. Never clip it.' },
   schnauzer: { steps: ['brush', 'wash', 'rinse', 'dry', 'trim', 'nails'], why: 'Wiry coat with a beard to keep neat.' },
   bichon: { steps: ['brush', 'wash', 'rinse', 'dry', 'trim'], why: 'Soft curls that knot easily. Finish with a round trim.' },
+  collie: { steps: ['brush', 'wash', 'rinse', 'dry', 'nails'], why: 'Long double coat that mats behind the legs. Never clip it.' },
+  aussie: { steps: ['brush', 'wash', 'rinse', 'dry', 'nails'], why: 'Thick double coat that sheds all year. Never clip it.' },
+  doberman: { steps: ['brush', 'wash', 'rinse', 'dry', 'nails'], why: 'Short, sleek coat. Quick to brush, and nails grow fast.' },
+  rottweiler: { steps: ['brush', 'wash', 'rinse', 'dry', 'nails'], why: 'Short double coat that sheds. Dry it right down to the skin.' },
+  shiba: { steps: ['brush', 'wash', 'rinse', 'dry'], why: 'Plush double coat that blows out twice a year. Never clip it.' },
+  dachshund: { steps: ['brush', 'wash', 'rinse', 'dry', 'nails'], why: 'Smooth, short coat. Little legs mean nails need regular clipping.' },
+  longhair: { steps: ['brush', 'wash', 'rinse', 'dry', 'nails'], why: 'Silky coat that knots on the ears and belly. Never clip it.' },
+  shepherd: { steps: ['brush', 'wash', 'rinse', 'dry', 'nails'], why: 'Dense double coat, famous for shedding. Never clip it.' },
   xolo: { steps: ['wash', 'rinse', 'dry', 'cream', 'nails'], why: 'No fur at all. Bare skin needs sunscreen.' },
 };
 
@@ -42,5 +50,7 @@ export function dayOf(day: number, random = Math.random): Visit[] {
     if (day < 3 && i < 2 && steps.includes('brush')) for (const s of ['wash', 'rinse', 'dry'] as const) skip.add(s);
     out.push(visit(dog, temper, steps.filter(s => !skip.has(s)), slack));
   }
+  // There is always one dog to be careful with.
+  if (!out.some(v => v.temper === 'grumpy')) out[Math.min(out.length - 1, 1 + Math.floor(random() * (out.length - 1)))].temper = 'grumpy';
   return out;
 }
