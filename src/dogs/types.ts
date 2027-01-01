@@ -66,7 +66,9 @@ export interface Breed {
   name: string;
   /** This dog's own name. */
   pet: string;
-  /** Size in the shop compared with the Golden Retriever's model. */
+  /** A typical adult: inches at the shoulder, and pounds. */
+  height: number; weight: number;
+  /** Size in the shop compared with the Golden Retriever's model, worked out from the real height. */
   scale: number;
   cell: number;
   bones: Record<BoneName, Vec3>;

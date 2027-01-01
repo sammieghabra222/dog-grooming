@@ -19,6 +19,8 @@ import { $ } from './ui.ts';
 const view = $<HTMLCanvasElement>('view'), phone = matchMedia('(pointer: coarse)').matches;
 const clamp = THREE.MathUtils.clamp;
 
+/** The camera stands far enough back for the largest dog, and looks at this height. */
+const BIGGEST = Math.max(...dogs.map(b => b.scale * Math.max(1, (b.feet[1] - b.feet[2]) / 1.3))), EYE_LINE = 0.4 * BIGGEST * 1.55;
 /** Breeds known for singing. */
 const HOWLERS = new Set(['husky', 'beagle']);
 
@@ -45,6 +47,8 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
 
   // Camera and turning
   let turn = 0.55, turnSpeed = 0, turnGoal: number | null = null, lift = 0.16, zoom = 1, stageScale = 1;
+  /** Where the camera is heading after a tap on the magnifier. */
+  let zoomGoal: number | null = null;
   const resize = () => {
     const w = view.clientWidth, h = view.clientHeight;
     renderer.setPixelRatio(Math.min(devicePixelRatio, LEVELS[quality.level].pixels)); renderer.setSize(w, h, false);
@@ -55,10 +59,14 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
     camera.updateProjectionMatrix();
   };
   new ResizeObserver(resize).observe(view);
+  /** The zoom at which this dog fills the view. */
+  const near = () => Math.max(1.02, BIGGEST / (dog.breed.scale * Math.max(1, (dog.breed.feet[1] - dog.breed.feet[2]) / 1.3)));
   const aim = () => {
-    // Zooming in moves up towards the face. Small dogs bring the camera closer, but still look small on the table.
-    const size = dog.breed.scale, face = dog.breed.eye[1], focus = Math.min(face, face * 0.4 + (zoom - 1) * 0.8) * size, d = stageScale / zoom * size * Math.max(1, (dog.breed.feet[1] - dog.breed.feet[2]) / 1.3);
-    camera.position.set(0, focus + 0.18 * size + Math.sin(lift) * d, Math.cos(lift) * d); camera.lookAt(0, focus, 0);
+    // Every dog is seen from the same distance, so big dogs look big and small dogs look small. Zooming moves in on the dog, then up to its face.
+    const size = dog.breed.scale, face = dog.breed.eye[1], close = near(), full = face * 0.4 * size;
+    const focus = zoom < close ? THREE.MathUtils.lerp(EYE_LINE, full, clamp((zoom - 1) / (close - 1), 0, 1)) : Math.min(face, face * 0.4 + (zoom / close - 1) * 0.8) * size;
+    const d = stageScale * BIGGEST / zoom;
+    camera.position.set(0, focus + 0.2 + Math.sin(lift) * d, Math.cos(lift) * d); camera.lookAt(0, focus, 0);
     if (jolt > 0) { camera.position.x += Math.sin(jolt * 70) * jolt * 0.14; camera.rotation.z += Math.sin(jolt * 55) * jolt * 0.06; } camera.updateMatrixWorld();
     dog.group.rotation.y = table.rotation.y = turn;
   };
@@ -88,7 +96,7 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
     if (pointers.size > 1) {
       const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinch) zoom = clamp(zoom * d / pinch, 0.85, 2); pinch = d;
+      if (pinch) { zoom = clamp(zoom * d / pinch, 0.85, near() * 2); zoomGoal = null; } pinch = d;
     }
     if (hold === 'turn') {
       const part = pointers.size > 1 ? 0.5 : 1;
@@ -100,7 +108,10 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
   const release = (e: PointerEvent) => { pointers.delete(e.pointerId); pinch = 0; if (!pointers.size) { hold = 'idle'; last = null; if (e.pointerType !== 'mouse') over = null; } };
   view.addEventListener('pointerup', release); view.addEventListener('pointercancel', release);
   view.addEventListener('pointerleave', () => { if (!pointers.size) { over = null; fresh = false; cursor.set(9, 9); } });
-  view.addEventListener('wheel', e => { e.preventDefault(); zoom = clamp(zoom * Math.exp(-e.deltaY * 0.001), 0.85, 2); }, { passive: false });
+  view.addEventListener('wheel', e => { e.preventDefault(); zoom = clamp(zoom * Math.exp(-e.deltaY * 0.001), 0.85, near() * 2); zoomGoal = null; }, { passive: false });
+  // The magnifier steps in close, or back out to see the dog's true size.
+  const isClose = () => (zoomGoal ?? zoom) > 1.1;
+  $('zoom').onclick = () => { zoomGoal = isClose() ? 1 : Math.max(1.5, near()); };
   const spin = (by: number) => { turnGoal = (turnGoal ?? turn) + by; };
   $('left').onclick = () => spin(-Math.PI / 4); $('right').onclick = () => spin(Math.PI / 4);
 
@@ -115,8 +126,8 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
     wanted = id; const next = await fetchDog(id);
     if (wanted !== id) return false;
     scene.remove(dog.group); dog = next; scene.add(dog.group); setShadow(dog.breed.feet, dog.breed.scale); hand.scale.setScalar(0.35 + dog.breed.scale * 0.65);
-    $('pet').textContent = dog.breed.pet; $('breed').textContent = dog.breed.name;
-    turn = 0.55; turnGoal = null; turnSpeed = 0; zoom = 1; lift = 0.16; over = last = null; hold = 'idle'; pointers.clear();
+    $('pet').textContent = dog.breed.pet; $('breed').textContent = dog.breed.name; $('size').textContent = ui.sizeOf(dog.breed);
+    turn = 0.55; turnGoal = null; turnSpeed = 0; zoom = 1; zoomGoal = null; lift = 0.16; over = last = null; hold = 'idle'; pointers.clear();
     nails = [false, false, false, false]; paw = -1; $('nail').hidden = true; heat = 0.25; lingering = hotFor = fastFor = 0;
     resize(); aim(); dog.update(0.001);
     return true;
@@ -167,7 +178,7 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
   const finish = () => {
     if (!groom) return;
     const g = groom, s = score(g, polish(g.visit.steps), Math.min(1, share)), id = dog.breed.id; groom = null; g.over = true; paused = true; hold = 'idle'; pointers.clear(); sound.working(null); sound.chime(s.paws >= 4 ? undefined : [523, 587]); $('water').hidden = $('nail').hidden = true;
-    dog.joy = s.paws >= 3 ? 1 : 0.3; dog.temper = 0; turn = 0.55; turnGoal = null; zoom = 1; lift = 0.16;
+    dog.joy = s.paws >= 3 ? 1 : 0.3; dog.temper = 0; turn = 0.55; turnGoal = null; zoom = 1; zoomGoal = null; lift = 0.16;
     const record = s.total > (save.best[id] ?? -1); if (record) save.best[id] = s.total;
     tally.push({ name: dog.breed.pet, total: s.total, paws: s.paws });
     const isLast = ++turnNo >= queue.length, sum = tally.reduce((t, x) => t + x.total, 0), dayRecord = isLast && sum > (save.days[day] ?? -1);
@@ -198,7 +209,7 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
   /** A small square picture of the dog as it is now. */
   const photo = () => {
     const shown = hand.visible; hand.visible = false; bits.clear(); for (const r of rings) r.visible = false;
-    aim(); renderer.render(scene, camera); hand.visible = shown;
+    const was = zoom; zoom = near(); aim(); zoom = was; renderer.render(scene, camera); hand.visible = shown;
     const c = document.createElement('canvas'), w = view.width, h = view.height, side = Math.min(w, h * 0.8); c.width = c.height = 360;
     c.getContext('2d')!.drawImage(view, (w - side) / 2, clamp(h * 0.44 - side / 2, 0, h - side), side, side, 0, 0, 360, 360);
     return c.toDataURL('image/jpeg', 0.85);
@@ -295,7 +306,7 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
   const list = $('list'), panel = $<HTMLDialogElement>('dogs');
   for (const b of dogs) {
     const item = document.createElement('button'), name = document.createElement('b'), kind = document.createElement('span');
-    name.textContent = b.pet; kind.textContent = b.name; item.dataset.id = b.id; item.append(name, kind); item.onclick = () => { panel.close(); playFree(b.id); }; list.append(item);
+    name.textContent = b.pet; kind.textContent = `${b.name}, ${ui.inches(b.height)}`; item.dataset.id = b.id; item.append(name, kind); item.onclick = () => { panel.close(); playFree(b.id); }; list.append(item);
   }
   $('pick').onclick = () => panel.showModal(); $('close').onclick = () => panel.close();
   panel.addEventListener('click', e => { if (e.target === panel) panel.close(); });
@@ -314,8 +325,8 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
       const n = Math.min(8, Math.ceil(travel / 0.09)), dir = move.clone().normalize().toArray(), done: number[] = []; let removed = 0;
       for (let i = 1; i <= n; i++) { const r = c.brush(dog.shape, from.clone().addScaledVector(move, i / n).toArray(), dir, travel / n * pace, size); removed += r.removed; done.push(...r.done); }
       for (let f = removed * 0.09 + travel * 0.5; Math.random() < f; f--) bits.spawn('fluff', at, out.clone().multiplyScalar(0.7));
-      // Pulling a knot quickly hurts.
-      fastFor = groom && removed > 0.25 && travel / dt > 4.2 ? fastFor + dt : Math.max(0, fastFor - dt * 0.5);
+      // Pulling a knot quickly hurts. Judged by how fast the hand moves, whatever the size of the dog.
+      fastFor = groom && removed > 0.25 && travel / dt > 4.2 * Math.max(1, near() / zoom) ? fastFor + dt : Math.max(0, fastFor - dt * 0.5);
       if (fastFor > 0.32) { fastFor = 0; groom!.mistake('Brushed too fast over a knot', 16, 'Ow! Go slowly over knots.'); }
       if (done.length) { celebrate(at); sound.chime([659, 880]); groom?.soothe(4); dog.joy = 1; }
       dog.joy = Math.min(0.8, dog.joy + travel * 0.07);
@@ -372,6 +383,8 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
       const move = (turnGoal - turn) * (1 - Math.exp(-7 * dt)); turn += move; dog.nudge(-move * 1.6);
       if (Math.abs(turnGoal - turn) < 0.002) turnGoal = null;
     } else if (hold !== 'turn') { turn += turnSpeed * dt; turnSpeed *= Math.exp(-4 * dt); }
+    if (zoomGoal !== null) { zoom += (zoomGoal - zoom) * (1 - Math.exp(-6 * dt)); if (Math.abs(zoomGoal - zoom) < 0.004) { zoom = zoomGoal; zoomGoal = null; } }
+    const closer = isClose(); $('zoom').setAttribute('aria-pressed', String(closer)); $('zoom').classList.toggle('next', !closer && !paused && dog.breed.scale < 0.7);
     jolt = Math.max(0, jolt - dt); aim();
 
     if (!paused) {
@@ -424,7 +437,7 @@ function start(renderer: THREE.WebGLRenderer, first: Dog, sun: THREE.Vector3) {
   };
   scene.add(dog.group); setShadow(dog.breed.feet, dog.breed.scale); hand.scale.setScalar(1); resize(); use('brush'); goHome();
   renderer.setAnimationLoop(frame);
-  if (import.meta.env.DEV) Object.assign(window, { game: { renderer, perform, potter, dogs, use, quality, resize, step, openDay, playFree, hear, finish, get dog() { return dog; }, get groom() { return groom; }, get nails() { return nails; }, get heat() { return heat; }, set heat(h: number) { heat = h; }, face: (t: number, l = 0.16, z = 1) => { turn = t; lift = l; zoom = z; turnGoal = null; } } });
+  if (import.meta.env.DEV) Object.assign(window, { game: { renderer, perform, potter, dogs, use, near, quality, resize, step, openDay, playFree, hear, finish, get dog() { return dog; }, get groom() { return groom; }, get nails() { return nails; }, get heat() { return heat; }, set heat(h: number) { heat = h; }, face: (t: number, l = 0.16, z = 1) => { turn = t; lift = l; zoom = z; turnGoal = null; } } });
 }
 
 try {

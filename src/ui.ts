@@ -50,6 +50,9 @@ export function showMood(mood: number, state: Mood) { const m = $('mood'); m.dat
 export function showClock(left: number) { const c = $('clock'), s = Math.ceil(left), t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (c.textContent !== t) c.textContent = t; c.classList.toggle('late', s <= 15); }
 export function showTreats(n: number) { $('treats').textContent = String(n); $('treat').toggleAttribute('disabled', !n); }
 
+export const inches = (n: number) => `${n} in`;
+export const sizeOf = (b: Breed) => `${b.height} inches tall, ${b.weight} lb`;
+
 let hide = 0;
 export function say(text: string, loud = false, time = 2600) {
   const s = $('say'); s.textContent = text; s.classList.toggle('loud', loud); s.classList.add('on'); clearTimeout(hide); hide = setTimeout(() => s.classList.remove('on'), time) as unknown as number;
@@ -73,7 +76,7 @@ export function careCard(v: Visit, b: Breed, place: string, best: number | undef
   const steps = el('ol', '', 'care'), t = TEMPERS[v.temper], temper = el('p', '', `temper ${v.temper}`);
   steps.innerHTML = v.steps.map(s => `<li>${icon(s)}<span>${STEPS[s].card}</span></li>`).join('');
   temper.append(el('b', t.name), ` ${t.note}`);
-  open(el('p', place, 'place'), el('h2', b.pet), el('p', b.name, 'kind'), temper, el('p', CARE[v.dog].why), steps,
+  open(el('p', place, 'place'), el('h2', b.pet), el('p', b.name, 'kind'), el('p', sizeOf(b), 'size'), temper, el('p', CARE[v.dog].why), steps,
     el('p', `You have ${Math.floor(v.time / 60)}:${String(v.time % 60).padStart(2, '0')}.${best === undefined ? '' : ` Your best with ${b.pet} is ${best}.`}`), row(button('Start grooming', begin), button('Close the shop', leave, true)));
 }
 export function result(b: Breed, s: Score, photos: string[], record: boolean, slips: [string, number][], more: string, next: () => void) {

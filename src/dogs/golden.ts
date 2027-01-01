@@ -13,6 +13,7 @@ export const golden: Breed = {
   id: 'golden',
   name: 'Golden Retriever',
   pet: 'Biscuit',
+  height: 23, weight: 65,
   scale: 1,
   cell: 0.0235,
   bones: {

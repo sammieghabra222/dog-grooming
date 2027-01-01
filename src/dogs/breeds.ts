@@ -5,7 +5,7 @@ import type { Spot } from './types.ts';
 // Each dog below was shaped by comparing it with photos of adults of the breed.
 
 export const beagle = dog({
-  id: 'beagle', name: 'Beagle', pet: 'Scout', scale: 0.74, mess: ['patch of loose fur', 'patches of loose fur'],
+  id: 'beagle', name: 'Beagle', pet: 'Scout', height: 14, weight: 24, mess: ['patch of loose fur', 'patches of loose fur'],
   coat: { lie: 1.1, curl: 0, shine: 1, fine: 1.2 },
   legs: 0.5, depth: 0.54, width: 0.245, front: 0.68, back: -0.72, bone: 1.05,
   head: { at: [0, 1.38, 0.62], size: 1, skull: [0.98, 1.05, 1], muzzle: 0.2, thick: 0.95, lips: 1.1, eye: 0.058, eyeX: 0.108 },
@@ -23,7 +23,7 @@ export const beagle = dog({
 });
 
 export const corgi = dog({
-  id: 'corgi', name: 'Pembroke Welsh Corgi', pet: 'Waffles', scale: 0.74,
+  id: 'corgi', name: 'Pembroke Welsh Corgi', pet: 'Waffles', height: 11, weight: 28,
   coat: { lie: 0.95, curl: 0, shine: 0.8, fine: 1.05 },
   legs: 0.27, depth: 0.52, width: 0.27, tuck: 0, front: 0.74, back: -0.84, bone: 1.1, stance: 0.18,
   head: { at: [0, 1.13, 0.76], size: 1.02, skull: [1.05, 0.95, 1], muzzle: 0.19, thick: 0.84, lips: 0.85, cheeks: 1.15, eye: 0.055, eyeX: 0.118 },
@@ -41,7 +41,7 @@ export const corgi = dog({
 });
 
 export const husky = dog({
-  id: 'husky', name: 'Siberian Husky', pet: 'Juno', scale: 0.97,
+  id: 'husky', name: 'Siberian Husky', pet: 'Juno', height: 22, weight: 50,
   coat: { lie: 0.85, curl: 0, shine: 0.7, fine: 1, grizzle: 0.3 },
   legs: 0.6, depth: 0.56, width: 0.26, front: 0.7, back: -0.76, bone: 1,
   head: { at: [0, 1.57, 0.66], size: 1, skull: [1, 0.97, 1], muzzle: 0.22, thick: 0.86, lips: 0.85, cheeks: 1.05, eye: 0.053, eyeX: 0.114, eyeY: 0.012 },
@@ -61,7 +61,7 @@ export const husky = dog({
 });
 
 export const poodle = dog({
-  id: 'poodle', name: 'Standard Poodle', pet: 'Coco', scale: 1,
+  id: 'poodle', name: 'Standard Poodle', pet: 'Coco', height: 22, weight: 55,
   coat: { lie: 0.15, curl: 1, shine: 0.35, fine: 0.95 },
   legs: 0.7, depth: 0.48, width: 0.2, tuck: 0.09, front: 0.58, back: -0.62, bone: 0.85, stance: 0.16, neck: 0.82,
   head: { at: [0, 1.66, 0.56], size: 0.95, skull: [0.85, 0.95, 1], muzzle: 0.29, thick: 0.7, lips: 0.75, cheeks: 0.85, brow: 0.8, eye: 0.055, eyeX: 0.122 },
@@ -78,7 +78,7 @@ export const poodle = dog({
 });
 
 export const yorkie = dog({
-  id: 'yorkie', name: 'Yorkshire Terrier', pet: 'Pixie', scale: 0.6,
+  id: 'yorkie', name: 'Yorkshire Terrier', pet: 'Pixie', height: 8, weight: 7,
   coat: { lie: 1.15, curl: 0, shine: 2.6, fine: 1.1 },
   legs: 0.31, depth: 0.46, width: 0.22, tuck: 0, front: 0.5, back: -0.5, bone: 0.85, stance: 0.155, paw: 0.85,
   head: { at: [0, 1.07, 0.48], size: 1.02, skull: [0.95, 1, 0.95], muzzle: 0.09, thick: 0.72, lips: 0.8, eye: 0.06, eyeX: 0.105 },
@@ -100,7 +100,7 @@ export const yorkie = dog({
 });
 
 export const pomeranian = dog({
-  id: 'pomeranian', name: 'Pomeranian', pet: 'Mango', scale: 0.58, coveredBack: true,
+  id: 'pomeranian', name: 'Pomeranian', pet: 'Mango', height: 8, weight: 6, coveredBack: true,
   coat: { lie: 0.3, curl: 0.12, shine: 0.6, fine: 1.1 },
   legs: 0.36, depth: 0.48, width: 0.28, tuck: 0, front: 0.42, back: -0.4, bone: 0.72, stance: 0.15, paw: 0.8,
   head: { at: [0, 1.06, 0.42], size: 1, skull: [1, 1, 0.95], muzzle: 0.085, thick: 0.66, lips: 0.8, cheeks: 1.05, eye: 0.058, eyeX: 0.108, nose: 0.85 },
@@ -118,7 +118,7 @@ export const pomeranian = dog({
 });
 
 export const schnauzer = dog({
-  id: 'schnauzer', name: 'Miniature Schnauzer', pet: 'Otto', scale: 0.66,
+  id: 'schnauzer', name: 'Miniature Schnauzer', pet: 'Otto', height: 13, weight: 16,
   coat: { lie: 0.75, curl: 0.35, shine: 0.4, fine: 1.1, grizzle: 0.7 },
   legs: 0.52, depth: 0.5, width: 0.22, front: 0.58, back: -0.6, bone: 0.95, stance: 0.165, neck: 0.85,
   head: { at: [0, 1.42, 0.58], size: 1, skull: [0.88, 0.88, 1.02], muzzle: 0.22, thick: 0.86, lips: 0.95, cheeks: 0.9, eye: 0.053, eyeX: 0.115 },
@@ -138,7 +138,7 @@ export const schnauzer = dog({
 });
 
 export const bichon = dog({
-  id: 'bichon', name: 'Bichon Frise', pet: 'Mochi', scale: 0.62,
+  id: 'bichon', name: 'Bichon Frise', pet: 'Mochi', height: 10.5, weight: 15,
   coat: { lie: 0.06, curl: 0.85, shine: 0.3, fine: 1 },
   legs: 0.42, depth: 0.46, width: 0.24, tuck: 0, front: 0.5, back: -0.5, bone: 0.95, stance: 0.17, paw: 0.85,
   head: { at: [0, 1.15, 0.47], size: 1.05, skull: [1, 1, 1], muzzle: 0.09, thick: 0.76, lips: 0.9, eye: 0.062, eyeX: 0.108, nose: 1.05 },
@@ -155,7 +155,7 @@ export const bichon = dog({
 });
 
 export const xolo = dog({
-  id: 'xolo', name: 'Xoloitzcuintli', pet: 'Luna', scale: 0.84,
+  id: 'xolo', name: 'Xoloitzcuintli', pet: 'Luna', height: 20, weight: 40,
   coat: { lie: 1, curl: 0, shine: 1, fine: 1 }, knots: false,
   legs: 0.66, depth: 0.45, width: 0.19, tuck: 0.1, front: 0.56, back: -0.62, bone: 0.82, stance: 0.15, neck: 0.72,
   head: { at: [0, 1.55, 0.6], size: 0.95, skull: [0.88, 0.88, 1.02], muzzle: 0.25, thick: 0.74, lips: 0.75, cheeks: 0.78, brow: 0.85, eye: 0.053, eyeX: 0.112 },
@@ -172,7 +172,7 @@ export const xolo = dog({
 });
 
 export const collie = dog({
-  id: 'collie', name: 'Border Collie', pet: 'Pepper', scale: 0.9,
+  id: 'collie', name: 'Border Collie', pet: 'Pepper', height: 20.5, weight: 42,
   coat: { lie: 1, curl: 0.05, shine: 0.55, fine: 1 },
   legs: 0.6, depth: 0.5, width: 0.235, front: 0.68, back: -0.76, bone: 0.95,
   head: { at: [0, 1.5, 0.64], size: 0.98, skull: [0.95, 0.95, 1], muzzle: 0.23, thick: 0.78, lips: 0.8, cheeks: 0.95, eye: 0.054, eyeX: 0.112 },
@@ -201,7 +201,7 @@ const merle = (o: { top: number; front: number; back: number; width: number }): 
 };
 
 export const aussie = dog({
-  id: 'aussie', name: 'Australian Shepherd', pet: 'Bandit', scale: 0.92,
+  id: 'aussie', name: 'Australian Shepherd', pet: 'Bandit', height: 21, weight: 55,
   coat: { lie: 0.95, curl: 0.1, shine: 0.9, fine: 1, grizzle: 0.25 },
   legs: 0.57, depth: 0.53, width: 0.25, front: 0.68, back: -0.74, bone: 1.02,
   head: { at: [0, 1.49, 0.64], size: 1, skull: [1, 1, 1], muzzle: 0.21, thick: 0.84, lips: 0.85, eye: 0.054, eyeX: 0.112 },
@@ -225,7 +225,7 @@ export const aussie = dog({
 
 const RUST = '#b5622a';
 export const doberman = dog({
-  id: 'doberman', name: 'Doberman', pet: 'Duke', scale: 1.08, mess: ['patch of loose fur', 'patches of loose fur'],
+  id: 'doberman', name: 'Doberman', pet: 'Duke', height: 27, weight: 85, mess: ['patch of loose fur', 'patches of loose fur'],
   coat: { lie: 1.15, curl: 0, shine: 1.1, fine: 1.3 },
   legs: 0.74, depth: 0.5, width: 0.215, tuck: 0.11, front: 0.66, back: -0.66, bone: 0.95, stance: 0.165, neck: 0.84,
   head: { at: [0, 1.72, 0.66], size: 0.95, skull: [0.86, 0.88, 1.04], muzzle: 0.3, thick: 0.78, lips: 0.85, cheeks: 0.82, brow: 0.9, eye: 0.05, eyeX: 0.118 },
@@ -244,7 +244,7 @@ export const doberman = dog({
 });
 
 export const rottweiler = dog({
-  id: 'rottweiler', name: 'Rottweiler', pet: 'Bear', scale: 1.06, mess: ['patch of loose fur', 'patches of loose fur'],
+  id: 'rottweiler', name: 'Rottweiler', pet: 'Bear', height: 25, weight: 110, mess: ['patch of loose fur', 'patches of loose fur'],
   coat: { lie: 1.1, curl: 0, shine: 0.9, fine: 1.15 },
   legs: 0.54, depth: 0.6, width: 0.3, tuck: 0.02, front: 0.72, back: -0.74, bone: 1.22, paw: 1.08, neck: 1.12,
   head: { at: [0, 1.5, 0.68], size: 1.1, skull: [1.1, 1, 1], muzzle: 0.17, thick: 1.02, lips: 1.15, cheeks: 1.16, brow: 1.1, eye: 0.049, eyeX: 0.108 },
@@ -263,7 +263,7 @@ export const rottweiler = dog({
 });
 
 export const shiba = dog({
-  id: 'shiba', name: 'Shiba Inu', pet: 'Kiko', scale: 0.72, coveredBack: true,
+  id: 'shiba', name: 'Shiba Inu', pet: 'Kiko', height: 15, weight: 20, coveredBack: true,
   coat: { lie: 0.8, curl: 0, shine: 0.8, fine: 1.1 },
   legs: 0.53, depth: 0.52, width: 0.25, tuck: 0.05, front: 0.6, back: -0.64, bone: 1, stance: 0.17,
   head: { at: [0, 1.42, 0.58], size: 1.06, skull: [1.05, 0.98, 0.98], muzzle: 0.15, thick: 0.78, lips: 0.78, cheeks: 1.18, eye: 0.047, eyeX: 0.11, eyeY: 0.012 },
@@ -290,7 +290,7 @@ const sausage: Pick<Plan, 'legs' | 'depth' | 'width' | 'tuck' | 'front' | 'back'
   tail: { at: [0.1, 0.06], path: [[0, 0.02, -0.18], [0, 0.04, -0.17], [0, 0.07, -0.14]], thick: 0.052 },
 };
 export const dachshund = dog({
-  ...sausage, id: 'dachshund', name: 'Dachshund', pet: 'Frankie', scale: 0.66, mess: ['patch of loose fur', 'patches of loose fur'],
+  ...sausage, id: 'dachshund', name: 'Dachshund', pet: 'Frankie', height: 8.5, weight: 20, mess: ['patch of loose fur', 'patches of loose fur'],
   coat: { lie: 1.15, curl: 0, shine: 1.5, fine: 1.25 },
   fur: { body: 0.022, chest: 0.024, neck: 0.022, head: 0.014, muzzle: 0.009, leg: 0.018, foot: 0.014, ear: 0.014, tail: [0.02, 0.02, 0.02] },
   color: { body: '#a4532a', chest: '#b3622f', neck: '#a4532a', head: '#a4532a', muzzle: '#a85a2f', leg: '#b0602f', foot: '#b46634', ear: '#85401f', tail: ['#9c4d26', '#934722', '#85401f'], lid: '#85401f', iris: '#4a2410' },
@@ -301,7 +301,7 @@ export const dachshund = dog({
 });
 const TAN = '#b8692f';
 export const longhair = dog({
-  ...sausage, id: 'longhair', name: 'Long-haired Dachshund', pet: 'Olive', scale: 0.66,
+  ...sausage, id: 'longhair', name: 'Long-haired Dachshund', pet: 'Olive', height: 8.5, weight: 20,
   coat: { lie: 1.1, curl: 0.08, shine: 1, fine: 1.05 },
   fur: { body: 0.06, under: 2.4, rump: 0.075, chest: 0.13, neck: 0.09, head: 0.018, muzzle: 0.009, leg: 0.045, foot: 0.022, ear: 0.13, tail: [0.11, 0.17, 0.18] },
   color: { body: '#272328', chest: '#272328', neck: '#272328', head: '#272328', muzzle: '#272328', leg: TAN, foot: TAN, ear: '#211d22', tail: ['#272328', '#2b272c', '#332d31'], lid: '#1d1a1e', iris: '#4f2a12' },
@@ -314,7 +314,7 @@ export const longhair = dog({
 });
 
 export const shepherd = dog({
-  id: 'shepherd', name: 'German Shepherd', pet: 'Ranger', scale: 1.04,
+  id: 'shepherd', name: 'German Shepherd', pet: 'Ranger', height: 24.5, weight: 75,
   coat: { lie: 1, curl: 0, shine: 0.7, fine: 1.05, grizzle: 0.35 },
   legs: 0.62, depth: 0.55, width: 0.25, front: 0.72, back: -0.82, bone: 1.05,
   head: { at: [0, 1.6, 0.7], size: 1, skull: [0.95, 0.94, 1.03], muzzle: 0.27, thick: 0.82, lips: 0.85, cheeks: 0.98, eye: 0.051, eyeX: 0.116 },

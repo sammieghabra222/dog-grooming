@@ -8,7 +8,7 @@
 </head>
 <body>
 <canvas id="view" aria-label="A dog on a grooming table. Drag on the dog to use the tool, or beside it to turn it."></canvas>
-<div class="card"><h1 id="pet"></h1><p id="breed"></p>
+<div class="card"><h1 id="pet"></h1><p id="breed"></p><p id="size"></p>
 <div id="mood"><span id="mood-word"></span><i></i></div></div>
 <ol id="steps" aria-label="Care card"></ol>
 <div id="corner"><span id="clock" role="timer"></span><button id="bell">Done</button><button id="pick">Choose a dog</button><button id="leave">Leave</button><button id="sound" aria-pressed="false">Sound on</button></div>
@@ -21,7 +21,7 @@
 <div id="water" class="gauge" hidden><button id="cooler">Cooler</button><div class="bar"><i class="good"></i><b></b></div><button id="warmer">Warmer</button></div>
 <div id="nail" class="gauge" hidden><div class="bar"><i class="good"></i><i class="bad"></i><b></b></div><button id="snip">Clip</button></div>
 <div id="side"><button id="left" class="turn" aria-label="Turn the dog left"><svg viewBox="0 0 32 32"><path d="M8 11v8h8M8.500 18.500A10 10 0 1 1 10 24.500"/></svg></button>
-<button id="treat" aria-label="Give a treat"></button><button id="again">Mess it up again</button>
+<button id="zoom" aria-label="Look closer" aria-pressed="false"><svg viewBox="0 0 32 32"><circle cx="14" cy="14" r="9"/><path d="M21 21l7 7M10 14h8"/><path class="plus" d="M14 10v8"/></svg></button><button id="treat" aria-label="Give a treat"></button><button id="again">Mess it up again</button>
 <button id="right" class="turn" aria-label="Turn the dog right"><svg viewBox="0 0 32 32"><path d="M24 11v8h-8M23.500 18.500A10 10 0 1 0 22 24.500"/></svg></button></div>
 <div id="tray" role="toolbar" aria-label="Tools"></div>
 <p id="speed"></p>

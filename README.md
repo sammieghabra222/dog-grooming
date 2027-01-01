@@ -15,7 +15,7 @@ To put it on AWS, sign in to the AWS CLI and run `tools/deploy.sh`. It creates o
 
 - `src/dogs/breeds.ts` lists the measurements, coat and markings of each breed. `anatomy.ts` turns those into soft blobs for the body. The Golden Retriever in `golden.ts` is shaped by hand.
 - `tools/sculpt.ts` melts the blobs into one smooth, jointed body. Run `npm run dogs` after changing any breed, or `npm run dogs -- corgi` for one; it rewrites `public/dogs/*.bin`.
-- To add a dog, add an entry to `breeds.ts` and list it in `index.ts`.
+- To add a dog, add an entry with its real height and weight to `breeds.ts` and list it in `index.ts`.
 - `src/furMaterial.ts` draws the fur as stacked see-through layers.
 - `src/coat.ts` holds what each tool does to the fur, with no drawing code.
 - `src/game/rules.ts` has the steps, moods, bites and scoring; `visits.ts` has each breed's care card and who comes on which day; `save.ts` keeps best scores in the browser.

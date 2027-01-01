@@ -47,6 +47,12 @@ button:disabled { opacity: .45; }
 .turn svg { width: 31px; stroke-width: 3.2; }
 #treat { display: flex; align-items: center; gap: 7px; padding: 6px 18px; border-radius: 99px; background: #ffd25e; color: #3a1d3f; box-shadow: 0 4px 0 #c0922b; font-size: 19px; }
 #treat svg { width: 30px; }
+#zoom { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #3a1d3f; box-shadow: 0 4px 0 #1c6c78; }
+#zoom svg { width: 28px; }
+#zoom[aria-pressed=true] .plus { display: none; }
+#zoom.next { animation: nudge 1s infinite alternate; }
+#size { font-size: 13px; line-height: 1.2; }
+.size { margin-top: -8px; font-weight: 700; }
 #again { padding: 8px 18px; border-radius: 99px; }
 #tray { display: flex; gap: 6px; padding: 7px; border-radius: 22px; background: #fff; box-shadow: 0 4px 0 #1c6c78; }
 .tool { width: clamp(38px, 11.2vw, 58px); aspect-ratio: 1; border-radius: 15px; background: #d9f0ec; color: #3a1d3f; box-shadow: none; display: grid; place-items: center; }
@@ -97,10 +103,11 @@ body[data-mode=home] :is(.card, #corner, #bottom), body:not([data-mode=groom]) :
 }
 @media (max-height: 480px) {
   #steps { top: 104px; } #steps li { font-size: 13px; padding-block: 1px; gap: 5px; } #hint { max-width: 320px; font-size: 14px; padding-block: 4px; }
-  #bottom { grid-template-columns: auto; gap: 5px; } #side { position: fixed; bottom: 10px; left: 10px; right: 10px; width: auto; pointer-events: none; } #treat { position: fixed; right: 84px; bottom: 15px; } #again { position: fixed; right: 10px; bottom: 74px; font-size: 14px; padding: 6px 14px; }
+  #bottom { grid-template-columns: auto; gap: 5px; } #side { position: fixed; bottom: 10px; left: 10px; right: 10px; width: auto; pointer-events: none; } #treat { position: fixed; right: 84px; bottom: 15px; } #zoom { position: fixed; right: 12px; bottom: 74px; } #size { display: none; } #again { position: fixed; right: 68px; bottom: 74px; font-size: 14px; padding: 6px 14px; }
   .turn { width: 50px; height: 50px; } .tool { width: 42px; } #tray { padding: 5px; } #speed { display: none; } .gauge { padding: 4px 8px; max-width: 330px; } #say, #warn { top: 14%; }
 }
-@media (prefers-reduced-motion: reduce) { .tool.next { animation: none; background: #ffd25e; } #warn { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tool.next, #zoom.next { animation: none; background: #ffd25e; } #warn { animation: none; } }
 #water .good { left: 36%; width: 28%; } #nail .good { left: 46%; width: 26%; } #nail .bad { left: 72%; right: 0; }
 @media (min-width: 481px) and (min-height: 481px) { #warn { top: 72px; } }
 #close { position: sticky; bottom: 0; }
+body:not([data-mode=free]) #size { display: none; }
