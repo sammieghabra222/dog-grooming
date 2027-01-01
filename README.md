@@ -9,6 +9,8 @@ npm test         # coat, mood and scoring rules, detail settings and the dog's s
 npm run build    # the page and its dog models, in dist/
 ```
 
+To put it on AWS, sign in to the AWS CLI and run `tools/deploy.sh`. It creates or updates one Amplify Hosting app called `dog-grooming` and prints the address.
+
 ## How it fits together
 
 - `src/dogs/breeds.ts` lists the measurements, coat and markings of each breed. `anatomy.ts` turns those into soft blobs for the body. The Golden Retriever in `golden.ts` is shaped by hand.
