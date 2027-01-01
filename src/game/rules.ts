@@ -50,7 +50,7 @@ export class Groom {
   private readonly random: () => number;
 
   constructor(visit: Visit, tell: (e: Event) => void, random = Math.random) {
-    this.visit = visit; this.tell = tell; this.random = random; this.patience = this.wait() * 0.7; this.mood = TEMPERS[visit.temper].start; this.left = visit.time; this.level = this.state;
+    this.visit = visit; this.tell = tell; this.random = random; this.patience = this.wait() * 0.4; this.mood = TEMPERS[visit.temper].start; this.left = visit.time; this.level = this.state;
   }
 
   get state(): Mood { return this.mood > 62 ? 'happy' : this.mood > 38 ? 'uneasy' : this.mood > 18 ? 'upset' : 'snapping'; }

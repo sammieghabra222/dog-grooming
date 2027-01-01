@@ -29,17 +29,17 @@ export const DOGS_A_DAY = 5;
 const visit = (dog: string, temper: Temper, steps: Step[], slack: number): Visit =>
   ({ dog, temper, steps, time: Math.round((10 + steps.reduce((t, s) => t + TAKES[s], 0)) * slack / 5) * 5 });
 
-/** The first day teaches one or two new tools with each dog. */
-const FIRST: [string, Step[]][] = [
+/** The first day teaches one or two new tools with each dog, and then what a growl means. */
+const FIRST: [string, Step[], Temper?][] = [
   ['golden', ['brush']],
   ['beagle', ['wash', 'rinse', 'dry']],
   ['corgi', ['brush', 'nails']],
-  ['bichon', ['brush', 'trim']],
+  ['bichon', ['brush', 'trim'], 'grumpy'],
   ['husky', ['brush', 'wash', 'rinse', 'dry']],
 ];
 
 export function dayOf(day: number, random = Math.random): Visit[] {
-  if (day <= 1) return FIRST.map(([dog, steps]) => visit(dog, 'easygoing', steps, 2.2));
+  if (day <= 1) return FIRST.map(([dog, steps, temper = 'easygoing']) => visit(dog, temper, steps, 2.2));
   const pool = Object.keys(CARE), slack = Math.max(1.1, 1.8 - day * 0.1), out: Visit[] = [];
   for (let i = 0; i < DOGS_A_DAY; i++) {
     const dog = pool.splice(Math.floor(random() * pool.length), 1)[0], { steps } = CARE[dog], roll = random();
