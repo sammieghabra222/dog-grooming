@@ -1,10 +1,9 @@
 import { defineConfig } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
-// Everything ends up in one HTML file, so the game can be hosted anywhere.
+// Code, styles and fonts end up in one HTML file. Dog models stay beside it in dogs/, and load when chosen.
 export default defineConfig({
   base: './',
   plugins: [viteSingleFile()],
-  build: { assetsInlineLimit: 1e8, chunkSizeWarningLimit: 5000 },
-  assetsInclude: ['**/*.bin'],
+  build: { chunkSizeWarningLimit: 5000 },
 });

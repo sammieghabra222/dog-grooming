@@ -60,19 +60,23 @@ export function buildRoom(scene: THREE.Scene) {
   part(new THREE.CylinderGeometry(1.5, 1.5, 0.1, 72), mat('#ff7d6b', 0.85), -0.05);
   const trim = part(new THREE.TorusGeometry(1.5, 0.055, 12, 90), mat('#ffffff', 0.35), -0.05); trim.rotation.x = Math.PI / 2;
   part(new THREE.CylinderGeometry(0.2, 0.26, 3, 32), mat('#e8f1f2', 0.3), -1.6);
-  const shade = canvas(512, 512, c => {
-    c.scale(512 / 3, 512 / 3); c.translate(1.5, 1.5);
+  const shade = canvas(512, 512, () => {});
+  /** Draws soft shadows under one dog's body and paws. */
+  const setShadow = ([px, front, back]: readonly [number, number, number], scale: number) => {
+    const c = (shade.image as HTMLCanvasElement).getContext('2d')!; c.resetTransform(); c.clearRect(0, 0, 512, 512);
+    c.scale(512 / 3, 512 / 3); c.translate(1.5, 1.5); c.scale(scale, scale);
     const blob = (x: number, z: number, rx: number, rz: number, a: number) => {
       c.save(); c.translate(x, z); c.scale(rx, rz); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
       g.addColorStop(0, `rgba(96,18,20,${a})`); g.addColorStop(0.5, `rgba(96,18,20,${a * 0.55})`); g.addColorStop(1, 'rgba(96,18,20,0)');
       c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore();
     };
-    blob(0, -0.1, 0.62, 1.2, 0.5);
-    for (const x of [-0.19, 0.19]) { blob(x, 0.5, 0.17, 0.22, 0.8); blob(x, -0.7, 0.17, 0.22, 0.8); }
-  });
+    blob(0, (front + back) / 2, px + 0.43, (front - back) / 2 + 0.6, 0.5);
+    for (const x of [-px, px]) { blob(x, front, 0.17, 0.22, 0.8); blob(x, back, 0.17, 0.22, 0.8); }
+    shade.needsUpdate = true;
+  };
   const shadow = part(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false }), 0.004);
   shadow.rotation.x = -Math.PI / 2;
-  return table;
+  return { table, setShadow };
 }
 
 /** A paddle brush whose bristles point along -Y and whose handle runs along +X. */
@@ -89,13 +93,15 @@ export function buildBrush() {
   return g;
 }
 
+type Kind = 'fluff' | 'heart' | 'bubble' | 'drop' | 'puff';
+
 interface Bit { sprite: THREE.Sprite; v: THREE.Vector3; life: number; span: number; size: number; spin: number; fall: number }
 
 /** Loose fluff and hearts. A fixed pool, so nothing is created while playing. */
 export class Bits {
   private readonly pool: Bit[] = [];
   private next = 0;
-  private readonly looks: Record<'fluff' | 'heart', THREE.Texture>;
+  private readonly looks: Record<Kind, THREE.Texture>;
   constructor(scene: THREE.Scene) {
     this.looks = {
       fluff: canvas(64, 64, c => {
@@ -107,13 +113,22 @@ export class Bits {
         c.fillStyle = '#ff4f6d'; c.strokeStyle = '#ffffff'; c.lineWidth = 4; c.beginPath(); c.moveTo(32, 54);
         c.bezierCurveTo(-4, 30, 10, 6, 32, 22); c.bezierCurveTo(54, 6, 68, 30, 32, 54); c.closePath(); c.stroke(); c.fill();
       }),
+      bubble: canvas(64, 64, c => {
+        c.fillStyle = 'rgba(255,255,255,.35)'; c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 3; c.beginPath(); c.arc(32, 32, 26, 0, 7); c.fill(); c.stroke();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(23, 22, 6, 0, 7); c.fill();
+      }),
+      drop: canvas(64, 64, c => {
+        const g = c.createLinearGradient(0, 8, 0, 56); g.addColorStop(0, 'rgba(200,238,255,.9)'); g.addColorStop(1, 'rgba(96,190,245,.95)'); c.fillStyle = g;
+        c.beginPath(); c.moveTo(32, 6); c.bezierCurveTo(36, 26, 46, 30, 46, 42); c.arc(32, 42, 14, 0, Math.PI); c.bezierCurveTo(18, 30, 28, 26, 32, 6); c.fill();
+      }),
+      puff: canvas(64, 64, c => { const g = c.createRadialGradient(32, 32, 2, 32, 32, 30); g.addColorStop(0, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }),
     };
-    for (let i = 0; i < 48; i++) {
+    for (let i = 0; i < 90; i++) {
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); sprite.visible = false; scene.add(sprite);
       this.pool.push({ sprite, v: new THREE.Vector3(), life: 0, span: 1, size: 1, spin: 0, fall: 0 });
     }
   }
-  spawn(kind: 'fluff' | 'heart', at: THREE.Vector3, push: THREE.Vector3) {
+  spawn(kind: Kind, at: THREE.Vector3, push: THREE.Vector3) {
     const b = this.pool[this.next++ % this.pool.length], r = () => Math.random() - 0.5, heart = kind === 'heart', m = b.sprite.material;
     m.map = this.looks[kind]; m.needsUpdate = true; m.rotation = heart ? r() * 0.5 : r() * 6;
     b.sprite.position.copy(at).add(new THREE.Vector3(r(), r(), r()).multiplyScalar(heart ? 0.3 : 0.1));
@@ -121,6 +136,13 @@ export class Bits {
     b.size = heart ? 0.13 + Math.random() * 0.08 : 0.08 + Math.random() * 0.1; b.span = b.life = heart ? 1.3 : 1.8; b.spin = heart ? 0 : r() * 4; b.fall = heart ? 0 : 0.75;
     b.sprite.visible = true;
   }
+  /** Something moving exactly as told, such as shower water. */
+  throw(kind: Kind, at: THREE.Vector3, v: THREE.Vector3, size: number, life: number, fall: number) {
+    const b = this.pool[this.next++ % this.pool.length], m = b.sprite.material;
+    m.map = this.looks[kind]; m.needsUpdate = true; m.rotation = 0; b.sprite.position.copy(at); b.v.copy(v);
+    b.size = size; b.span = b.life = life; b.spin = 0; b.fall = fall; b.sprite.visible = true;
+  }
+  clear() { for (const b of this.pool) { b.life = 0; b.sprite.visible = false; } }
   update(dt: number) {
     for (const b of this.pool) {
       if (b.life <= 0) continue;
